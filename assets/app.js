@@ -375,7 +375,8 @@
     data.sub = sub; save(); render();
     var sb = $('#subBody');
     if (dir && sb && !opt.still && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sb.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); setTimeout(function () { sb.classList.remove('slide-l', 'slide-r'); }, 320); }
-    var bar = $('.subtabs'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    var bar = $('.subtabs'), body = $('#mtSheetBody');
+    if (bar && body && bar.getBoundingClientRect().top < body.getBoundingClientRect().top) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function bindSubBarDrag() {
     var bar = $('.subtabs'), ink = $('#subInk'); if (!bar || !ink) return;
@@ -404,22 +405,24 @@
     }, { passive: false });
   }
   function bindSwipe() {
-    var el = document.querySelector('.content'), mn = $('#main');
+    var el = document, mn = $('#main');
     var sx = 0, sy = 0, st = 0, ok = false, mode = '';
     var tgt = mn, sub = false;
     function neighbor(d) { var vt = sub ? visibleSubs() : visibleTabs(), j = vt.indexOf(sub ? data.sub : data.tab) + d; return j >= 0 && j < vt.length ? vt[j] : null; }
     function canStart(t) {
       if (innerWidth >= 1024 || !$('#sheet').hidden) return false;
+      var inMt = !!t.closest('#mtSheet');
+      if (!inMt && (!t.closest('.content') || !$('#mtSheet').hidden)) return false;
       if (t.closest('input, textarea, select, .subtabs, [data-noswipe]')) return false;
       // 横にスクロールできる場所（auto/scroll）の中では切り替えない
-      for (var n = t; n && n !== el; n = n.parentElement) { var ox = getComputedStyle(n).overflowX; if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 2) return false; }
+      for (var n = t; n && n !== document.body; n = n.parentElement) { if (n.classList && n.classList.contains('sheet-body')) break; var ox = getComputedStyle(n).overflowX; if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 2) return false; }
       return true;
     }
     // 1) 画面を左右にすべらせる：指についてくる → 離した位置で隣のメニューへ
     el.addEventListener('touchstart', function (ev) {
       ok = false; mode = '';
       if (ev.touches.length !== 1 || !canStart(ev.target)) return;
-      sub = !!onMeetingPage(); tgt = sub ? ($('#subBody') || mn) : mn;
+      sub = !!ev.target.closest('#mtSheet'); tgt = sub ? ($('#subBody') || mn) : mn;
       if (sub && !ev.target.closest('#subBody')) return; // 定例会のページでは、中のメニューの下だけで切り替える
       sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; st = Date.now(); ok = true;
     }, { passive: true });
@@ -483,11 +486,13 @@
 
   function render() {
     renderTop();
-    var key = data.tab === 'meetings' && data.openMeeting ? 'meetingPage' : data.tab;
-    var fn = { meetings: renderMeetings, meetingPage: renderMeetingPage, follow: renderFollow, import: renderImport, settings: renderSettings }[key];
+    var key = data.tab;
+    var fn = { meetings: renderMeetings, follow: renderFollow, import: renderImport, settings: renderSettings }[key];
     $('#main').innerHTML = fn();
     bindPanels();
     (BIND[key] || function () { })();
+    // 定例会の詳細は、下からせり出すポップアップで開く
+    if (data.tab === 'meetings' && data.openMeeting && meeting()) showMeetingSheet(); else hideMeetingSheet();
   }
 
   /* 開いたり閉じたりできるパネル */
@@ -592,7 +597,7 @@
     $$('.ki-head').forEach(function (hd) {
       hd.onclick = function () { var st = panelState(), k = 'ki-' + hd.dataset.ki; var c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
     });
-    $$('[data-open]').forEach(function (t) { t.onclick = function () { openMeetingPage(t.dataset.open, 'list'); save(); render(); window.scrollTo(0, 0); }; });
+    $$('[data-open]').forEach(function (t) { t.onclick = function () { openMeetingPage(t.dataset.open, 'list'); save(); render(); }; });
     // 月ごとに開いたり閉じたりできる
     $$('.month-head').forEach(function (hd) {
       hd.onclick = function () { var st = panelState(), k = 'mo-' + hd.dataset.mo, c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.setAttribute('aria-expanded', String(!c)); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
@@ -639,8 +644,7 @@
     var list = entriesOf(mid);
     var cancels = list.filter(function (e) { return e.cancel; }).length, checks = list.filter(needsCheck).length;
     var att = data.attendance[mid] || { absent: [], dairi: [] };
-    var h = '<nav class="crumb"><button class="back" type="button" id="mtBack">' + ic('back') + '定例会一覧</button><span class="crumb-sep">/</span><span>' + kiOf(mt.date) + '期</span>' +
-      '<span class="crumb-sep">/</span><span>' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + '</span><span class="spacer"></span>' +
+    var h = '<nav class="crumb"><span class="spacer"></span>' +
       '<button class="btn small" type="button" id="mtPrev"' + (prev ? '' : ' disabled') + '>' + ic('back') + '前の回</button>' +
       '<button class="btn small" type="button" id="mtNext"' + (next ? '' : ' disabled') + '>次の回' + ic('chev') + '</button></nav>';
     h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2><span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>' +
@@ -684,7 +688,6 @@
     var mt = meeting();
     var sorted = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var i = sorted.indexOf(mt);
-    $('#mtBack').onclick = function () { data.openMeeting = false; save(); render(); window.scrollTo(0, 0); };
     $('#mtPrev').onclick = function () { if (sorted[i - 1]) { openMeetingPage(sorted[i - 1].id, data.sub); save(); render(); } };
     $('#mtNext').onclick = function () { if (sorted[i + 1]) { openMeetingPage(sorted[i + 1].id, data.sub); save(); render(); } };
     function setAbx(n) { mt.absentExtra = Math.max(0, n); save(); render(); }
@@ -886,6 +889,47 @@
     });
   }
 
+  /* 定例会の詳細のポップアップ（下からせり出す。PCは画面の真ん中） */
+  function showMeetingSheet() {
+    var s = $('#mtSheet'), bd = $('#mtSheetBackdrop'), body = $('#mtSheetBody'), mt = meeting();
+    var opening = s.hidden, keep = opening ? 0 : body.scrollTop, sameMt = s.dataset.mt === mt.id;
+    $('#mtSheetTitle').textContent = kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '');
+    if (opening) { s.hidden = false; bd.hidden = false; } // 先に出しておく（中の幅を正しく測るため）
+    body.innerHTML = renderMeetingPage();
+    s.dataset.mt = mt.id;
+    $$('#mtSheetBody .panel .toggle').length && bindPanels();
+    BIND.meetingPage();
+    body.scrollTop = sameMt ? keep : 0;
+    if (opening) {
+      $('#mtSheetExpand').innerHTML = ic(s.classList.contains('full') ? 'shrink' : 'expand'); $('#mtSheetClose').innerHTML = ic('x');
+      s.style.transform = ''; document.body.classList.add('no-scroll');
+      requestAnimationFrame(function () { s.classList.add('show'); bd.classList.add('show'); });
+    }
+  }
+  function hideMeetingSheet() {
+    var s = $('#mtSheet'), bd = $('#mtSheetBackdrop'); if (s.hidden) return;
+    s.classList.remove('show'); bd.classList.remove('show'); s.style.transform = ''; document.body.classList.remove('no-scroll');
+    setTimeout(function () { if (!s.classList.contains('show')) { s.hidden = true; bd.hidden = true; s.classList.remove('full'); } }, 240);
+  }
+  function closeMeeting() { data.openMeeting = false; save(); render(); }
+  function bindMeetingSheet() {
+    var s = $('#mtSheet');
+    $('#mtSheetBackdrop').onclick = closeMeeting;
+    $('#mtSheetClose').onclick = closeMeeting;
+    $('#mtSheetExpand').onclick = function () { var f = s.classList.toggle('full'); $('#mtSheetExpand').innerHTML = ic(f ? 'shrink' : 'expand'); };
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !s.hidden && $('#sheet').hidden) closeMeeting(); });
+    // つまみと見出しの帯：上へスライドで画面いっぱい、下へスライドで閉じる
+    var head = $('#mtSheetHead'), y0 = null, dy = 0;
+    head.addEventListener('touchstart', function (ev) { y0 = ev.touches[0].clientY; dy = 0; s.style.transition = 'none'; }, { passive: true });
+    head.addEventListener('touchmove', function (ev) { if (y0 == null) return; dy = ev.touches[0].clientY - y0; if (dy > 0) s.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+    head.addEventListener('touchend', function () {
+      s.style.transition = '';
+      if (dy > 80) { s.style.transform = ''; closeMeeting(); }
+      else { s.style.transform = ''; if (dy < -40) { s.classList.add('full'); $('#mtSheetExpand').innerHTML = ic('shrink'); } }
+      y0 = null;
+    });
+  }
+
   var sheetState = { onClose: null };
   function openSheet(title, html, mount) {
     var s = $('#sheet'), bd = $('#sheetBackdrop');
@@ -1056,7 +1100,7 @@
     var sv = $('#saveScript'); if (sv) sv.onclick = function () {
       busy(sv, '保存中…', 600, function () { saveScript(mid, '手で保存'); save(); render(); toast('この回の原稿を保存しました（上書き）'); });
     };
-    $$('[data-vmt]').forEach(function (b) { b.onclick = function () { openMeetingPage(b.dataset.vmt, 'script'); save(); render(); window.scrollTo(0, 0); }; });
+    $$('[data-vmt]').forEach(function (b) { b.onclick = function () { openMeetingPage(b.dataset.vmt, 'script'); save(); render(); }; });
     $$('[data-vcopy]').forEach(function (b) { b.onclick = function () { var v = sheetOf(b.dataset.vcopy), m = meeting(b.dataset.vcopy); if (v) copyText(scriptText(v.blocks), fmtDate(m.date) + 'の原稿をコピーしました'); }; });
   };
 
@@ -1525,7 +1569,7 @@
     addEventListener('keydown', function (ev) { if (ev.key === 'Escape') $('#setMenu').hidden = true; });
     $$('[data-ic]').forEach(function (el) { el.outerHTML = ic(el.dataset.ic); });
     addEventListener('resize', moveInk);
-    bindSheet(); bindSwipe(); freezeMembers();
+    bindSheet(); bindMeetingSheet(); bindSwipe(); freezeMembers();
     if (!data.scripts) {
       data.scripts = {};
       data.meetings.forEach(function (m) { if (m.date < todayIso() && entriesOf(m.id).length) saveScript(m.id, '当日の原稿', m.date + 'T04:30:00'); });

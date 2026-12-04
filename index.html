@@ -8,7 +8,7 @@
 <link rel="icon" href="assets/icon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
 <link rel="manifest" href="assets/manifest.webmanifest?v=2">
-<link rel="stylesheet" href="assets/app.css?v=24">
+<link rel="stylesheet" href="assets/app.css?v=26">
 </head>
 <body>
 <div class="head-sticky">
@@ -52,6 +52,19 @@
   <span class="tab-ink" id="tabInk"></span>
 </nav>
 
+<div class="sheet-backdrop mt-backdrop" id="mtSheetBackdrop" hidden></div>
+<section class="sheet mt-sheet" id="mtSheet" role="dialog" aria-modal="true" hidden>
+  <div class="sheet-head" id="mtSheetHead">
+    <div class="grip"></div>
+    <div class="sheet-bar">
+      <button class="icon-btn" id="mtSheetExpand" type="button" aria-label="画面いっぱいに広げる"></button>
+      <h2 id="mtSheetTitle"></h2>
+      <button class="icon-btn" id="mtSheetClose" type="button" aria-label="閉じる"></button>
+    </div>
+  </div>
+  <div class="sheet-body" id="mtSheetBody"></div>
+</section>
+
 <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
   <div class="sheet-head" id="sheetHead">
@@ -69,8 +82,8 @@
 <div class="set-menu" id="setMenu" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/config.js?v=24"></script>
-<script src="assets/demo-data.js?v=24"></script>
-<script src="assets/app.js?v=24"></script>
+<script src="assets/config.js?v=26"></script>
+<script src="assets/demo-data.js?v=26"></script>
+<script src="assets/app.js?v=26"></script>
 </body>
 </html>

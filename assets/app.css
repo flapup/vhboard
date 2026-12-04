@@ -504,3 +504,13 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 
 @keyframes popIn { from { opacity: .4; } to { opacity: 1; } }
 .pop-in { animation: popIn .18s ease-out; }
+
+/* 定例会の詳細のポップアップ：入力用のポップアップより下に重ねる */
+.mt-backdrop { z-index: 34; }
+.mt-sheet { z-index: 35; width: min(1000px, calc(100vw - 48px)); height: 90vh; max-height: 90vh; }
+.mt-sheet .sheet-body { flex: 1; padding-bottom: 24px; }
+.mt-sheet .crumb { margin-bottom: 10px; }
+@media (max-width: 600px) { .mt-sheet { width: 100%; height: 92vh; max-height: 92vh; } .mt-sheet.full { height: 100vh; max-height: 100vh; } }
+body.no-scroll { overflow: hidden; }
+
+.abs-extra .stepper input { width: 4.5em; flex: none; }
