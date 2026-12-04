@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#D9730D"/>
-  <!-- 名札（ビジターを迎える） -->
-  <rect x="15" y="17" width="34" height="33" rx="5" fill="#fff"/>
-  <rect x="27" y="12" width="10" height="9" rx="2" fill="#fff" stroke="#D9730D" stroke-width="2.5"/>
-  <circle cx="32" cy="30" r="5.5" fill="#D9730D"/>
-  <path d="M22.5 45c1.5-5.5 5.2-8.5 9.5-8.5s8 3 9.5 8.5z" fill="#D9730D"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#D9730D"/>
+<rect x="14" y="17" width="36" height="35" rx="5" fill="#FFFFFF"/>
+<rect x="26.5" y="11" width="11" height="10" rx="2.5" fill="#FFFFFF" stroke="#D9730D" stroke-width="2.5"/>
+<circle cx="32" cy="31" r="6" fill="#D9730D"/>
+<path d="M21.5 47c1.6-6 5.6-9.2 10.5-9.2s8.9 3.2 10.5 9.2z" fill="#D9730D"/></svg>
