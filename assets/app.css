@@ -514,3 +514,12 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 body.no-scroll { overflow: hidden; }
 
 .abs-extra .stepper input { width: 4.5em; flex: none; }
+
+/* 読み上げ原稿：セクションごとのカード */
+.script-cards { display: grid; gap: 10px; }
+.say-card { padding-top: 10px; }
+.say-card-head { display: flex; align-items: center; gap: 8px; margin: 0 -6px 8px 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.say-card-head span { flex: 1; font-size: 14px; font-weight: 700; color: var(--key); }
+.say-x { width: 36px; height: 36px; color: var(--sub); }
+.say-x:hover { color: var(--red); background: var(--bg2); }
+.say-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; background: var(--bg2); border-radius: 10px; font-size: 13px; color: var(--sub); }

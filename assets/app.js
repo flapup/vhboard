@@ -981,9 +981,9 @@
     function kanaOf(e) { return e.kana || '（ふりがな未入力：' + e.name + '）'; }
     function warn(e) { return (!e.kana || !e.kanaOk) ? 'ふりがな未確認（紹介者に確認）' : ''; }
 
-    B.push({ k: 'head', t: 'あいさつ' });
+    B.push({ k: 'head', sec: 'open', t: 'あいさつ' });
     B.push({ k: 'p', t: t.open.replace('{チャプター}', CFG.chapterReading || CFG.chapterName || '') });
-    B.push({ k: 'head', t: 'ビジターの紹介（' + visitors.length + '名）' + (omitCat ? '　15名以上なのでカテゴリーは読まない' : '') });
+    B.push({ k: 'head', sec: 'visitors', t: 'ビジターの紹介（' + visitors.length + '名）' + (omitCat ? '　15名以上なのでカテゴリーは読まない' : '') });
     B.push({ k: 'hint', t: '返事がない場合は呼びかけない' });
     if (!visitors.length) B.push({ k: 'hint', t: '今回はビジターがいません' });
     visitors.forEach(function (e) {
@@ -992,7 +992,7 @@
     });
     B.push({ k: 'p', t: t.visitorsEnd });
     if (dairi.length || ge.length || others.length) {
-      B.push({ k: 'head', t: 'ゲストの紹介（' + (dairi.length + ge.length + others.length) + '名）' });
+      B.push({ k: 'head', sec: 'guests', t: 'ゲストの紹介（' + (dairi.length + ge.length + others.length) + '名）' });
       B.push({ k: 'p', t: t.guestIntro });
       dairi.forEach(function (e) {
         var m = member(e.dairiFor); var mk = m ? m.kana.split(/[\s　]+/)[0] : sponsorReading(e);
@@ -1009,11 +1009,11 @@
       others.forEach(function (e) { B.push({ k: 'person', num: e.num, sub: e.type, who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) }); });
       B.push({ k: 'p', t: t.guestEnd });
     }
-    B.push({ k: 'head', t: '人数' });
+    B.push({ k: 'head', sec: 'counts', t: '人数' });
     B.push({ k: 'p', t: t.countLead });
     B.push({ k: 'counts', c: c });
     B.push({ k: 'p', t: t.countEnd });
-    B.push({ k: 'head', t: '15秒プレゼン（ビジターのみ・番号順）' });
+    B.push({ k: 'head', sec: 'presen', t: '15秒プレゼン（ビジターのみ・番号順）' });
     B.push({ k: 'p', t: t.presenIntro });
     visitors.forEach(function (e, i) {
       B.push({ k: 'person', num: (i + 1) + '人目', sub: e.num, who: (i === 0 ? 'ではお一人目の ' : '') + kanaOf(e) + '　様' + (i === 0 ? '、ご準備はよろしいでしょうか？' : ''), mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
@@ -1021,6 +1021,24 @@
     B.push({ k: 'hint', t: '声が届かないとき：' + t.noVoice });
     B.push({ k: 'p', t: t.presenEnd });
     return B;
+  }
+  /* 原稿はセクションごとのカードに分け、いらないセクションは×で外せる（定例会ごとに覚える。あとで戻せる） */
+  function hiddenSecs(mid) { var m = meeting(mid); return (m && m.scriptHidden) || []; }
+  function splitSecs(B) { var out = [], cur = null; B.forEach(function (b) { if (b.k === 'head') { cur = { sec: b.sec || b.t, title: b.t, blocks: [] }; out.push(cur); } else if (cur) cur.blocks.push(b); }); return out; }
+  function visibleBlocks(B, hidden) { var out = [], skip = false; B.forEach(function (b) { if (b.k === 'head') skip = hidden.indexOf(b.sec || b.t) >= 0; if (!skip) out.push(b); }); return out; }
+  function scriptCards(B, editable, hidden) {
+    hidden = hidden || [];
+    var secs = splitSecs(B);
+    var cards = secs.filter(function (x) { return hidden.indexOf(x.sec) < 0; }).map(function (x) {
+      return '<section class="script say-card"><div class="say-card-head"><span>' + esc(x.title) + '</span>' +
+        (editable ? '<button type="button" class="icon-btn say-x" data-hidesec="' + esc(x.sec) + '" aria-label="「' + esc(x.title) + '」を原稿から外す">' + ic('x') + '</button>' : '') + '</div>' +
+        scriptHtml(x.blocks) + '</section>';
+    }).join('');
+    var gone = secs.filter(function (x) { return hidden.indexOf(x.sec) >= 0; });
+    var bar = editable && gone.length ? '<div class="say-hidden"><span>外したところ（読み上げ・コピーに入りません）：</span>' + gone.map(function (x) {
+      return '<button type="button" class="btn small" data-showsec="' + esc(x.sec) + '">' + ic('undo') + esc(x.title.replace(/（.*$/, '')) + 'を戻す</button>';
+    }).join('') + '</div>' : '';
+    return bar + (cards || '<div class="empty">すべてのセクションを外しています。上のボタンで戻せます。</div>');
   }
   function scriptHtml(B) {
     return B.map(function (b) {
@@ -1058,7 +1076,7 @@
   function sheetOf(mid) { return versions(mid)[0] || null; }
   function saveScript(mid, label, at) {
     data.scripts = data.scripts || {};
-    var v = { label: label, at: at || new Date().toISOString(), by: data.role, blocks: buildScript(mid) };
+    var v = { label: label, at: at || new Date().toISOString(), by: data.role, blocks: visibleBlocks(buildScript(mid), hiddenSecs(mid)) };
     data.scripts[mid] = v; // その回の1枚を上書き
     return v;
   }
@@ -1075,7 +1093,7 @@
     h += '<div class="script-tools"><button class="btn small" id="copyScript" type="button">' + ic('copy') + '全文をコピー</button>' +
       (frozen ? '' : '<button class="btn small primary" id="saveScript" type="button">' + ic('check') + 'この回の原稿として保存</button>') +
       '<span class="note" style="margin:0">' + (frozen ? '' : (sh ? '保存済み：' + fmtStamp(sh.at) + '（保存すると上書き）。' : 'まだ保存していません。') + '変わったところはオレンジの印。') + '</span></div>';
-    h += '<div class="script">' + scriptHtml(B) + '</div><div style="height:14px"></div>';
+    h += '<div class="script-cards">' + scriptCards(B, !frozen, frozen ? [] : hiddenSecs(mid)) + '</div><div style="height:14px"></div>';
     var all = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).filter(function (m) { return sheetOf(m.id); });
     var hist = all.length ? all.map(function (m) {
       var v = sheetOf(m.id), on = m.id === mid;
@@ -1095,8 +1113,14 @@
     var ack = $('#ackChanges'); if (ack) ack.onclick = ackChanges;
     $('#copyScript').onclick = function () {
       var sh = sheetOf(mid), frozen = sh && meeting(mid).date < todayIso();
-      copyText(scriptText(frozen ? sh.blocks : buildScript(mid)), '読み上げの全文をコピーしました');
+      copyText(scriptText(frozen ? sh.blocks : visibleBlocks(buildScript(mid), hiddenSecs(mid))), '読み上げの全文をコピーしました');
     };
+    $$('[data-hidesec]').forEach(function (b) { b.onclick = function () {
+      var m = meeting(mid); m.scriptHidden = (m.scriptHidden || []).concat([b.dataset.hidesec]); save(); render(); toast('原稿から外しました。上の「戻す」でいつでも戻せます');
+    }; });
+    $$('[data-showsec]').forEach(function (b) { b.onclick = function () {
+      var m = meeting(mid); m.scriptHidden = (m.scriptHidden || []).filter(function (x) { return x !== b.dataset.showsec; }); save(); render(); toast('原稿に戻しました');
+    }; });
     var sv = $('#saveScript'); if (sv) sv.onclick = function () {
       busy(sv, '保存中…', 600, function () { saveScript(mid, '手で保存'); save(); render(); toast('この回の原稿を保存しました（上書き）'); });
     };
