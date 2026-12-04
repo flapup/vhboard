@@ -278,6 +278,14 @@
         (done ? '<span class="tag t-cancel">登録済み</span>' : dr ? '<span class="tag t-dairi">代理を出しています</span>' : '<span class="abs-plus">' + ic('plus') + '</span>') + '</button>';
     }).join('');
   }
+  /* 在籍数は、開催日にその日のメンバー数で固定する（あとで退会・入会があっても動かない）。本番では水曜4:30の取り直しでメンバーDBの在籍人数を定例会DBの「在籍数」に書く */
+  function freezeMembers() {
+    var t = todayIso(), changed = false;
+    data.meetings.forEach(function (m) {
+      if (m.date <= t && !m.memberFixed) { if (m.memberTotal === undefined || m.memberTotal === null || m.memberTotal === '') m.memberTotal = data.memberTotal; m.memberFixed = m.date; changed = true; }
+    });
+    if (changed) save();
+  }
   function counts(mid) {
     var list = entriesOf(mid).filter(function (e) { return !e.cancel; });
     var att = data.attendance[mid] || { absent: [], dairi: [] };
@@ -583,13 +591,17 @@
       '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
       (sheetOf(mid) ? '<span class="tag t-cancel">原稿あり</span>' : '') + '</div>' +
-      '<div class="sum-grid">' +
-      '<div class="sum"><span>ビジター</span><b>' + c.visitor + '</b></div>' +
-      '<div class="sum"><span>ゲスト</span><b>' + c.guest + '</b></div>' +
-      '<div class="sum"><span>代理</span><b>' + c.dairi + '</b></div>' +
-      '<div class="sum edit"><span>欠席</span><b>' + c.absent + '</b><small>名前 ' + c.absentNamed + '＋名前なし ' + c.absentExtra + '</small></div>' +
-      '<div class="sum"><span>メンバー</span><b>' + c.member + '</b><small>在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数"> − 欠席 − 代理</small></div>' +
-      '<div class="sum total"><span>総勢</span><b>' + c.total + '</b></div></div>' +
+      '<div class="tally"><div class="tally-total"><span>総勢</span><b>' + c.total + '<small>名</small></b></div>' +
+      '<p class="tally-formula">メンバー ' + c.member + '＋ビジター ' + c.visitor + '＋ゲスト ' + c.guest + '＋代理 ' + c.dairi + '</p></div>' +
+      '<div class="tally-row">' +
+      '<div><b>' + c.visitor + '</b><span>ビジター</span></div>' +
+      '<div><b>' + c.guest + '</b><span>ゲスト</span></div>' +
+      '<div><b>' + c.dairi + '</b><span>代理</span></div>' +
+      '<div class="abs"><b>' + c.absent + '</b><span>欠席</span></div>' +
+      '<div><b>' + c.member + '</b><span>メンバー</span></div></div>' +
+      '<p class="tally-note">' + (mt.memberFixed
+        ? '在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数">名（' + (mt.memberFixed === 'manual' ? '手で直した数' : fmtDate(mt.memberFixed) + 'の人数で固定') + '）− 欠席 ' + c.absent + (c.absentExtra ? '（うち名前なし ' + c.absentExtra + '）' : '') + ' − 代理 ' + c.dairi
+        : '在籍 ' + c.enrolled + '名（今の人数。開催日に、その日の人数で固定します）− 欠席 ' + c.absent + ' − 代理 ' + c.dairi) + '</p>' +
       absentBlock(mid, mt, att, canAbs, c, dis) + '</section>';
     h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
@@ -633,7 +645,7 @@
     if (aq) { aq.oninput = function () { ar.innerHTML = absentSearch(mt.id, aq.value); bindHits(); };
       aq.onkeydown = function (ev) { if (ev.key === 'Enter') { var f = $('[data-absadd]:not([disabled])', ar); if (f) { ev.preventDefault(); f.click(); } } }; }
     $$('[data-absdel]').forEach(function (b) { b.onclick = function () { mt.absentIds = (mt.absentIds || []).filter(function (x) { return x !== b.dataset.absdel; }); save(); render(); }; });
-    var ei = $('#enrolledInput'); ei.onchange = function () { mt.memberTotal = Math.max(0, parseInt(ei.value, 10) || 0); save(); render(); };
+    var ei = $('#enrolledInput'); if (ei) ei.onchange = function () { mt.memberTotal = Math.max(0, parseInt(ei.value, 10) || 0); mt.memberFixed = 'manual'; save(); render(); };
     $$('[data-sub]').forEach(function (b) { b.onclick = function () { data.sub = b.dataset.sub; save(); render(); }; });
     var on = $('.subtabs [aria-selected="true"]'), ink = $('#subInk');
     if (on && ink) { ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
@@ -1451,7 +1463,7 @@
     addEventListener('keydown', function (ev) { if (ev.key === 'Escape') $('#setMenu').hidden = true; });
     $$('[data-ic]').forEach(function (el) { el.outerHTML = ic(el.dataset.ic); });
     addEventListener('resize', moveInk);
-    bindSheet(); bindSwipe();
+    bindSheet(); bindSwipe(); freezeMembers();
     if (!data.scripts) {
       data.scripts = {};
       data.meetings.forEach(function (m) { if (m.date < todayIso() && entriesOf(m.id).length) saveScript(m.id, '当日の原稿', m.date + 'T04:30:00'); });

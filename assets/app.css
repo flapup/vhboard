@@ -476,3 +476,21 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .list-tools { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 
 .abs-guide { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; line-height: 1.6; }
+
+/* 定例会の人数：総勢を大きく1つ、内訳は1行にまとめる */
+.tally { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; background: #373530; color: #fff; border-radius: 10px; padding: 10px 16px; }
+.tally-total { display: flex; align-items: baseline; gap: 10px; }
+.tally-total span { font-size: 13px; color: #CFCDC9; }
+.tally-total b { font-size: 30px; line-height: 1.1; }
+.tally-total small { font-size: 14px; margin-left: 2px; font-weight: 600; }
+.tally-formula { margin: 0 0 0 auto; font-size: 12px; color: #CFCDC9; }
+.tally-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tally-row > div { display: flex; flex-direction: column; align-items: center; padding: 8px 2px; min-width: 0; }
+.tally-row > div + div { border-left: 1px solid var(--line); }
+.tally-row b { font-size: 20px; line-height: 1.2; }
+.tally-row span { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.tally-row .abs { background: var(--key-soft); }
+.tally-row .abs b { color: var(--key); }
+.tally-note { margin: 8px 0 0; font-size: 12px; color: var(--sub); line-height: 1.8; }
+.tally-note input.mini { width: 4em; font-size: 13px; padding: 1px 4px; margin: 0 2px; }
+@media (max-width: 600px) { .tally-formula { margin-left: 0; width: 100%; } }
