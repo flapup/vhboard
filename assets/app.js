@@ -343,7 +343,8 @@
     $('#pageTitle').textContent = sd ? '設定｜' + sd.label : om ? kiOf(om.date) + '期　' + fmtDate(om.date) + (om.no ? ' 第' + om.no + '回' : '') + 'の定例会' : (PAGE_TITLE[data.tab] || '');
     moveInk();
   }
-  function moveInk() {
+  function moveInk() { placeInk(); requestAnimationFrame(placeInk); setTimeout(placeInk, 350); }
+  function placeInk() {
     var b = $('#tabs button[aria-selected="true"]'); var ink = $('#tabInk');
     if (!b) return;
     // 黒い塗りつぶしを、選んだ項目の位置まですべらせる
@@ -554,7 +555,11 @@
         if (q && !list.length) return;
         var c = counts(m.id);
         var ym = m.date.slice(0, 7);
-        if (ym !== lastMonth) { lastMonth = ym; rows += '<div class="month-head"><b>' + (+ym.slice(0, 4)) + '年' + (+ym.slice(5, 7)) + '月</b><span>' + monthCount[ym] + '回</span></div>'; }
+        if (ym !== lastMonth) {
+          var moClosed = st['mo-' + ym] === 'closed';
+          rows += (lastMonth ? '</div>' : '') + '<button type="button" class="month-head' + (moClosed ? ' closed' : '') + '" data-mo="' + ym + '" aria-expanded="' + !moClosed + '"><span class="caret"></span><b>' + (+ym.slice(0, 4)) + '年' + (+ym.slice(5, 7)) + '月</b><span class="mo-n">' + monthCount[ym] + '回</span></button><div class="month-body' + (moClosed ? ' closed' : '') + '">';
+          lastMonth = ym;
+        }
         var cancels = entriesOf(m.id).filter(function (e) { return e.cancel; }).length;
         var sa = entriesOf(m.id).filter(function (e) { return e.after && (e.after.rank === 'SA' || e.after.rank === 'A'); }).length;
         rows += '<div class="mt-row' + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
@@ -570,10 +575,11 @@
           '</div>';
         shown++;
       });
+      if (rows) rows += '</div>';
       if (!rows) return;
       var closed = st['ki-' + k] === 'closed';
       h += '<div class="ki-head' + (closed ? ' closed' : '') + '" data-ki="' + k + '"><h3><span class="caret"></span>' + k + '期' + (k === curKi ? ' <span class="tag t-visitor">今期</span>' : '') + '</h3><span class="range">' + kiRange(k) + '</span>' +
-        '<span class="ki-sum">定例会 <b>' + ms.length + '回</b></span></div>' +
+        '</div>' +
         '<div class="ki-body' + (closed ? ' closed' : '') + '">' + rows + '</div>';
     });
     if (!shown) h += '<div class="empty">当てはまる定例会がありません。</div>';
@@ -587,6 +593,10 @@
       hd.onclick = function () { var st = panelState(), k = 'ki-' + hd.dataset.ki; var c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
     });
     $$('[data-open]').forEach(function (t) { t.onclick = function () { openMeetingPage(t.dataset.open, 'list'); save(); render(); window.scrollTo(0, 0); }; });
+    // 月ごとに開いたり閉じたりできる
+    $$('.month-head').forEach(function (hd) {
+      hd.onclick = function () { var st = panelState(), k = 'mo-' + hd.dataset.mo, c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.setAttribute('aria-expanded', String(!c)); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
+    });
     var am = $('#addMeeting'); if (am) am.onclick = openAddMeeting;
   };
   /* 定例会の追加：次の水曜日と回数を自動で入れておき、直せるようにする */
