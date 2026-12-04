@@ -261,33 +261,40 @@
     var v = list.filter(function (e) { return e.type === 'ビジター'; }).length;
     var d = list.filter(function (e) { return e.type === '代理'; }).length;
     var g = list.length - v - d;
-    var mem = data.memberTotal - att.absent.length - att.dairi.length;
-    return { visitor: v, guest: g, dairi: d, member: mem, absent: att.absent.length, total: mem + v + g + d };
+    var mt = meeting(mid) || {};
+    // 欠席の人数は定例会ごとに登録する。未登録なら久保田さんの仕組みから受け取った人数を使う
+    var absent = (mt.absentCount !== undefined && mt.absentCount !== null && mt.absentCount !== '') ? +mt.absentCount : att.absent.length;
+    var enrolled = (mt.memberTotal !== undefined && mt.memberTotal !== null && mt.memberTotal !== '') ? +mt.memberTotal : data.memberTotal;
+    var mem = enrolled - absent - d; // 代理を出したメンバーは、代理の人数と同じ
+    return { visitor: v, guest: g, dairi: d, member: mem, absent: absent, enrolled: enrolled, absentFromLink: att.absent.length, total: mem + v + g + d };
   }
 
   /* ---------- 画面の土台 ---------- */
-  var TABS = ['meetings', 'list', 'script', 'greeter', 'after', 'import', 'settings'];
-  var PAGE_TITLE = { meetings: '定例会ごとのビジター', list: 'ビジター一覧', script: '読み上げ資料（オープンネットワーカー）', greeter: 'グリーター資料', after: '後追い', import: '取り込み', settings: '設定' };
+  var TABS = ['meetings', 'import', 'settings'];
+  var SUBS = ['list', 'script', 'greeter', 'after'];
+  var SUB_LABEL = { list: '参加者', script: '読み上げ', greeter: 'グリーター', after: '後追い' };
+  var SUB_ICON = { list: 'users', script: 'mic', greeter: 'door', after: 'flag' };
+  var PAGE_TITLE = { meetings: '定例会', import: '取り込み', settings: '設定' };
+  function visibleSubs() { return SUBS.filter(function (x) { return x !== 'after' || canSee('after'); }); }
+  function openMeetingPage(mid, sub) {
+    if (mid) data.currentMeetingId = mid;
+    data.tab = 'meetings'; data.openMeeting = true; data.sub = sub || 'list';
+    scriptView = { mid: '', vid: '' };
+  }
   function visibleTabs() {
     return TABS.filter(function (t) {
       if (t === 'settings' || t === 'import') return isEditor() || data.role === 'オープンネットワーカー';
-      if (t === 'after') return canSee('after');
       return true;
     });
   }
 
   function renderTop() {
-    var byKi = {};
-    data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (m) { var k = kiOf(m.date); (byKi[k] = byKi[k] || []).push(m); });
-    $('#meetingSelect').innerHTML = Object.keys(byKi).sort(function (a, b) { return b - a; }).map(function (k) {
-      return '<optgroup label="' + k + '期">' + byKi[k].map(function (m) {
-        return '<option value="' + m.id + '"' + (m.id === data.currentMeetingId ? ' selected' : '') + '>' + k + '期 ' + fmtDate(m.date) + (m.no ? ' 第' + m.no + '回' : '') + '</option>';
-      }).join('') + '</optgroup>';
-    }).join('');
+    if (SUBS.indexOf(data.tab) >= 0) { data.sub = data.tab; data.tab = 'meetings'; data.openMeeting = true; } // 以前の保存データ
+    if (!meeting()) { data.openMeeting = false; if (data.meetings[0]) data.currentMeetingId = data.meetings[0].id; }
     $('#roleSelect').innerHTML = ROLES.map(function (r) { return '<option' + (r === data.role ? ' selected' : '') + '>' + r + '</option>'; }).join('');
     $('#demoBand').hidden = CFG.mode !== 'demo';
     var vt = visibleTabs();
-    if (vt.indexOf(data.tab) < 0) data.tab = 'list';
+    if (vt.indexOf(data.tab) < 0) data.tab = 'meetings';
     $$('#tabs button').forEach(function (b) {
       b.hidden = vt.indexOf(b.dataset.tab) < 0;
       b.setAttribute('aria-selected', b.dataset.tab === data.tab ? 'true' : 'false');
@@ -298,7 +305,8 @@
       if (b.dataset.tab === data.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     var sd = data.tab === 'settings' && settingDef(data.settingsPage);
-    $('#pageTitle').textContent = sd ? '設定｜' + sd.label : (PAGE_TITLE[data.tab] || '');
+    var om = data.tab === 'meetings' && data.openMeeting && meeting();
+    $('#pageTitle').textContent = sd ? '設定｜' + sd.label : om ? kiOf(om.date) + '期　' + fmtDate(om.date) + (om.no ? ' 第' + om.no + '回' : '') + 'の定例会' : (PAGE_TITLE[data.tab] || '');
     moveInk();
   }
   function moveInk() {
@@ -310,10 +318,11 @@
 
   function render() {
     renderTop();
-    var fn = { meetings: renderMeetings, list: renderList, script: renderScript, greeter: renderGreeter, after: renderAfter, import: renderImport, settings: renderSettings }[data.tab];
+    var key = data.tab === 'meetings' && data.openMeeting ? 'meetingPage' : data.tab;
+    var fn = { meetings: renderMeetings, meetingPage: renderMeetingPage, import: renderImport, settings: renderSettings }[key];
     $('#main').innerHTML = fn();
     bindPanels();
-    (BIND[data.tab] || function () { })();
+    (BIND[key] || function () { })();
   }
 
   /* 開いたり閉じたりできるパネル */
@@ -380,29 +389,24 @@
         var c = counts(m.id); vsum += c.visitor; gsum += c.guest + c.dairi;
         var cancels = entriesOf(m.id).filter(function (e) { return e.cancel; }).length;
         var sa = entriesOf(m.id).filter(function (e) { return e.after && (e.after.rank === 'SA' || e.after.rank === 'A'); }).length;
-        var open = q ? true : (mtOpen[m.id] != null ? mtOpen[m.id] : m.id === data.currentMeetingId);
-        rows += '<div class="mt-row' + (open ? '' : ' closed') + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
-          '<div class="mt-top"><span class="caret"></span><span class="date">' + fmtDate(m.date) + '</span><span class="note" style="margin:0">' + (m.no ? '第' + m.no + '回' : '回数未設定') + '</span>' +
+        var vnames = entriesOf(m.id).filter(function (e) { return !e.cancel && e.type === 'ビジター'; }).sort(numSort).map(function (e) { return e.name; });
+        rows += '<div class="mt-row' + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
+          '<div class="mt-top" data-open="' + m.id + '"><span class="date">' + fmtDate(m.date) + '</span><span class="note" style="margin:0">' + (m.no ? '第' + m.no + '回' : '回数未設定') + '</span>' +
           (m.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '') + (versions(m.id).length ? '<span class="tag t-cancel">原稿 ' + versions(m.id).length + '版</span>' : '') +
           '<span class="nums"><span class="tag t-visitor">ビジター ' + c.visitor + '</span><span class="tag t-guest">ゲスト ' + c.guest + '</span>' + (c.dairi ? '<span class="tag t-dairi">代理 ' + c.dairi + '</span>' : '') +
-          (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (sa && canSee('after') ? '<span class="tag t-new">SA・A ' + sa + '</span>' : '') + '</span></div>' +
-          '<div class="mt-list">' + (list.length ? list.map(function (e) {
-            var a = e.after || {};
+          '<span class="tag t-cancel">欠席 ' + c.absent + '</span><span class="tag t-cancel">総勢 ' + c.total + '</span>' + (sa && canSee('after') ? '<span class="tag t-new">SA・A ' + sa + '</span>' : '') + '</span>' + ic('chev') + '</div>' +
+          (q ? '<div class="mt-list">' + list.map(function (e) {
             return '<div class="mt-person' + (e.cancel ? ' cancel' : '') + '"><span class="num" style="font-weight:700">' + esc(e.num || (e.type === '代理' ? '代理' : '―')) + '</span>' +
-              '<span><span class="nm">' + esc(e.name) + '</span>　<span class="note" style="margin:0">' + esc(e.kana || '') + '</span> ' + typeTag(e) + (revisits(e).length ? ' <span class="tag t-revisit">再訪</span>' : '') + '</span>' +
-              (canSee('after') && a.rank ? '<span class="rank-badge' + (a.rank === 'SA' ? ' sa' : '') + '" title="' + RANK_LABEL[a.rank] + '">' + a.rank + '</span>' : '<span></span>') +
-              '<span class="sub">' + esc(e.category || '') + '／紹介者：' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '―')) + '／ビジホス：' + esc(memberName(e.host, e.hostName) || '未定') + (canSee('after') && a.comment ? '／' + esc(a.comment) : '') + '</span></div>';
-          }).join('') : '<div class="empty">参加者はいません。</div>') +
-          '<div class="mt-actions"><button class="btn small primary" data-go="list" data-id="' + m.id + '" type="button">' + ic('users') + 'この回の一覧を開く</button>' +
-          '<button class="btn small" data-go="script" data-id="' + m.id + '" type="button">' + ic('mic') + '読み上げ</button>' +
-          '<button class="btn small" data-go="greeter" data-id="' + m.id + '" type="button">' + ic('door') + 'グリーター</button>' +
-          (canSee('after') ? '<button class="btn small" data-go="after" data-id="' + m.id + '" type="button">' + ic('flag') + '後追い</button>' : '') + '</div></div></div>';
+              '<span><span class="nm">' + esc(e.name) + '</span>　<span class="note" style="margin:0">' + esc(e.kana || '') + '</span> ' + typeTag(e) + '</span><span></span>' +
+              '<span class="sub">' + esc(e.category || '') + '／紹介者：' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '―')) + '</span></div>';
+          }).join('') + '</div>' : (vnames.length ? '<div class="mt-preview">ビジター：' + esc(vnames.join('、')) + '</div>' : '')) +
+          '</div>';
         shown++;
       });
       if (!rows) return;
       var closed = st['ki-' + k] === 'closed';
       h += '<div class="ki-head' + (closed ? ' closed' : '') + '" data-ki="' + k + '"><h3><span class="caret"></span>' + k + '期' + (k === curKi ? ' <span class="tag t-visitor">今期</span>' : '') + '</h3><span class="range">' + kiRange(k) + '</span>' +
-        '<span class="sum">定例会 ' + ms.length + '回　<br>ビジター <b>' + vsum + '名</b>　ゲスト・代理 ' + gsum + '名</span></div>' +
+        '<span class="ki-sum">定例会 ' + ms.length + '回　<br>ビジター <b>' + vsum + '名</b>　ゲスト・代理 ' + gsum + '名</span></div>' +
         '<div class="ki-body' + (closed ? ' closed' : '') + '">' + rows + '</div>';
     });
     if (!shown) h += '<div class="empty">当てはまる定例会がありません。</div>';
@@ -415,8 +419,61 @@
     $$('.ki-head').forEach(function (hd) {
       hd.onclick = function () { var st = panelState(), k = 'ki-' + hd.dataset.ki; var c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
     });
-    $$('.mt-top').forEach(function (t) { t.onclick = function () { var r = t.parentNode; var c = !r.classList.contains('closed'); r.classList.toggle('closed', c); mtOpen[r.dataset.mt] = !c; }; });
-    $$('[data-go]').forEach(function (b) { b.onclick = function () { data.currentMeetingId = b.dataset.id; data.tab = b.dataset.go; save(); render(); window.scrollTo(0, 0); }; });
+    $$('[data-open]').forEach(function (t) { t.onclick = function () { openMeetingPage(t.dataset.open, 'list'); save(); render(); window.scrollTo(0, 0); }; });
+  };
+
+  /* ---------- 定例会のページ（この回の情報をまとめて見る） ---------- */
+  function renderMeetingPage() {
+    var mt = meeting(), mid = mt.id, c = counts(mid), subs = visibleSubs();
+    if (subs.indexOf(data.sub) < 0) data.sub = 'list';
+    var sorted = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var i = sorted.indexOf(mt), prev = sorted[i - 1], next = sorted[i + 1];
+    var canAbs = isEditor() || data.role === 'オープンネットワーカー';
+    var dis = canAbs ? '' : ' disabled';
+    var list = entriesOf(mid);
+    var cancels = list.filter(function (e) { return e.cancel; }).length, checks = list.filter(needsCheck).length;
+    var att = data.attendance[mid] || { absent: [], dairi: [] };
+    var h = '<nav class="crumb"><button class="back" type="button" id="mtBack">' + ic('back') + '定例会一覧</button><span class="crumb-sep">/</span><span>' + kiOf(mt.date) + '期</span>' +
+      '<span class="crumb-sep">/</span><span>' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + '</span><span class="spacer"></span>' +
+      '<button class="btn small" type="button" id="mtPrev"' + (prev ? '' : ' disabled') + '>' + ic('back') + '前の回</button>' +
+      '<button class="btn small" type="button" id="mtNext"' + (next ? '' : ' disabled') + '>次の回' + ic('chev') + '</button></nav>';
+    h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2><span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>' +
+      '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
+      (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
+      (versions(mid).length ? '<span class="tag t-cancel">原稿 ' + versions(mid).length + '版</span>' : '') + '</div>' +
+      '<div class="sum-grid">' +
+      '<div class="sum"><span>ビジター</span><b>' + c.visitor + '</b></div>' +
+      '<div class="sum"><span>ゲスト</span><b>' + c.guest + '</b></div>' +
+      '<div class="sum"><span>代理</span><b>' + c.dairi + '</b></div>' +
+      '<div class="sum edit"><span>欠席</span><div class="stepper"><button type="button" data-abs="-1" aria-label="1人減らす"' + dis + '>−</button>' +
+      '<input type="number" id="absInput" min="0" value="' + c.absent + '"' + dis + ' aria-label="欠席の人数"><button type="button" data-abs="1" aria-label="1人増やす"' + dis + '>＋</button></div></div>' +
+      '<div class="sum"><span>メンバー</span><b>' + c.member + '</b><small>在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数"> − 欠席 − 代理</small></div>' +
+      '<div class="sum total"><span>総勢</span><b>' + c.total + '</b></div></div>' +
+      (att.absent.length ? '<p class="note" style="margin:8px 0 0">久保田さんの仕組みから：欠席 ' + att.absent.map(function (id) { return esc(memberName(id)); }).join('、') + '（' + att.absent.length + '名）' +
+        (c.absent !== att.absent.length && canAbs ? ' <button class="btn small" type="button" id="useLink">この人数にする</button>' : '') + '</p>' : '') +
+      (canAbs ? '' : '<p class="note" style="margin:8px 0 0">欠席の人数を変えられるのは、管理者・ビジホスのリーダー・三役・オープンネットワーカーです。</p>') + '</section>';
+    h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
+      return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
+    }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
+    h += { list: renderList, script: renderScript, greeter: renderGreeter, after: renderAfter }[data.sub]();
+    return h;
+  }
+  BIND.meetingPage = function () {
+    var mt = meeting();
+    var sorted = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var i = sorted.indexOf(mt);
+    $('#mtBack').onclick = function () { data.openMeeting = false; save(); render(); window.scrollTo(0, 0); };
+    $('#mtPrev').onclick = function () { if (sorted[i - 1]) { openMeetingPage(sorted[i - 1].id, data.sub); save(); render(); } };
+    $('#mtNext').onclick = function () { if (sorted[i + 1]) { openMeetingPage(sorted[i + 1].id, data.sub); save(); render(); } };
+    function setAbs(n) { mt.absentCount = Math.max(0, n); save(); render(); }
+    $$('[data-abs]').forEach(function (b) { b.onclick = function () { setAbs(counts().absent + (+b.dataset.abs)); }; });
+    var ai = $('#absInput'); ai.onchange = function () { setAbs(parseInt(ai.value, 10) || 0); };
+    var ei = $('#enrolledInput'); ei.onchange = function () { mt.memberTotal = Math.max(0, parseInt(ei.value, 10) || 0); save(); render(); };
+    var ul = $('#useLink'); if (ul) ul.onclick = function () { mt.absentCount = ''; save(); render(); };
+    $$('[data-sub]').forEach(function (b) { b.onclick = function () { data.sub = b.dataset.sub; scriptView = { mid: '', vid: '' }; save(); render(); }; });
+    var on = $('.subtabs [aria-selected="true"]'), ink = $('#subInk');
+    if (on && ink) { ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
+    (BIND[data.sub] || function () { })();
   };
 
   /* ---------- ビジター一覧 ---------- */
@@ -447,13 +504,6 @@
     var checks = list.filter(needsCheck);
     var cancels = list.filter(function (e) { return e.cancel; });
     var h = noticeHtml(mid);
-    h += '<div class="stats">' +
-      '<div class="stat"><b>' + c.visitor + '</b><span>ビジター</span></div>' +
-      '<div class="stat"><b>' + c.guest + '</b><span>ゲスト</span></div>' +
-      '<div class="stat"><b>' + c.dairi + '</b><span>代理</span></div>' +
-      '<div class="stat"><b>' + cancels.length + '</b><span>キャンセル</span></div>' +
-      '<div class="stat' + (checks.length ? ' warn' : '') + '"><b>' + checks.length + '</b><span>確認が要る人</span></div></div>';
-
     var checkBody = checks.length ? checks.map(function (e) {
       var sp = memberByName(e.type === '代理' ? memberName(e.dairiFor) : e.sponsor);
       var why = []; if (!e.kana) why.push('ふりがな未入力'); else if (!e.kanaOk) why.push('ふりがな未確認'); if (!e.typeOk) why.push('区分未確認');
@@ -698,7 +748,7 @@
       if (b.k === 'counts') {
         var c = b.c;
         return '<div class="counts"><div><span>ビジター</span> <b>' + c.visitor + '名</b></div><div><span>ゲスト</span> <b>' + c.guest + '名</b></div><div><span>代理</span> <b>' + c.dairi + '名</b></div><div><span>メンバー</span> <b>' + c.member + '名</b></div><div><span>総勢</span> <b>' + c.total + '名</b></div></div>' +
-          '<p class="hint">メンバー＝在籍' + data.memberTotal + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名（欠席・代理は久保田さんの仕組みから受け取り）</p>';
+          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
       }
       if (b.k === 'person') {
         var who = esc(b.who); if (b.mark) who = '<mark>' + who + '</mark>';
@@ -894,7 +944,7 @@
   function renderImport() {
     var mid = data.currentMeetingId;
     var h = '';
-    if (CFG.mode === 'demo' && mid === 'mt-1209') {
+    if (CFG.mode === 'demo' && meeting('mt-1209')) {
       h += panel('refresh', ic('refresh') + '決まった時刻の取り直し（デモ）', null,
         '<p class="note">本番では、GASが<b>前日の火曜16:00</b>と<b>当日の水曜4:30</b>に自動で取り直し、変わったところを画面でお知らせします。ここでは、その動きを押して試せます。</p>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="refTue" type="button">' + ic('refresh') + '火曜16:00の取り直しを試す</button>' +
@@ -964,7 +1014,7 @@
     if (firstTime) { data.baseline[mt.id] = snapshot(mt.id); data.baseAttendance[mt.id] = clone(data.attendance[mt.id]); data.lastFetch[mt.id] = 'はじめての取り込み'; }
     else data.lastFetch[mt.id] = '前回の取り込み';
     data.imported = true; // 本物のデータは保存しない
-    data.tab = 'list';
+    openMeetingPage(mt.id, 'list');
     importState = null;
     render();
     toast('取り込みました（追加' + p.add.length + '・上書き' + p.upd.length + '・キャンセル' + p.gone.length + '）。この画面を閉じると消えます');
@@ -1012,8 +1062,8 @@
     drop.addEventListener('drop', function (ev) { ev.preventDefault(); drop.classList.remove('drag'); if (ev.dataTransfer.files[0]) readFile(ev.dataTransfer.files[0]); });
     var sel = $('#impDate'); if (sel) sel.onchange = function () { importState.date = sel.value; render(); };
     var ap = $('#applyImport'); if (ap) ap.onclick = function () { busy(ap, '取り込み中…', 800, applyImport); };
-    var t = $('#refTue'); if (t) t.onclick = function () { busy(t, '取り直し中…', 800, function () { applyRefresh('tue'); data.tab = 'list'; render(); toast('火曜16:00の内容にしました。ここを基準に、変わったところをお知らせします'); }); };
-    var w = $('#refWed'); if (w) w.onclick = function () { busy(w, '取り直し中…', 800, function () { applyRefresh('wed'); data.tab = 'list'; render(); toast('水曜4:30の内容にしました。変わったところを上に出しています'); }); };
+    var t = $('#refTue'); if (t) t.onclick = function () { busy(t, '取り直し中…', 800, function () { applyRefresh('tue'); openMeetingPage('mt-1209', 'list'); render(); toast('火曜16:00の内容にしました。ここを基準に、変わったところをお知らせします'); }); };
+    var w = $('#refWed'); if (w) w.onclick = function () { busy(w, '取り直し中…', 800, function () { applyRefresh('wed'); openMeetingPage('mt-1209', 'list'); render(); toast('水曜4:30の内容にしました。変わったところを上に出しています'); }); };
     var r = $('#resetDemo'); if (r) r.onclick = function () { busy(r, '戻しています…', 500, function () { data = fresh(); importState = null; save(); render(); toast('デモデータに戻しました'); }); };
   };
 
@@ -1107,12 +1157,12 @@
     data.entries.forEach(function (e) { if (e.imported && data.imported) { } });
     $('#brand').onclick = function () { location.reload(); };
     $('.topbar').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget || ev.target.classList.contains('top-controls')) location.reload(); }); // ヘッダーの何もないところで読み直す
-    $('#meetingSelect').onchange = function (ev) { data.currentMeetingId = ev.target.value; scriptView = { mid: '', vid: '' }; save(); render(); };
     $('#roleSelect').onchange = function (ev) { data.role = ev.target.value; save(); render(); toast('「' + data.role + '」として見ています'); };
     $$('#tabs button, .side-item').forEach(function (b) {
       b.onclick = function () {
         if (b.classList.contains('side-item') && b.dataset.tab === 'settings') { openSetMenu(b); return; }
         if (b.dataset.tab === 'settings') data.settingsPage = '';
+        if (b.dataset.tab === 'meetings') data.openMeeting = false;
         data.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0);
       };
     });

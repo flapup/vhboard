@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#373530">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/app.css?v=7">
+<link rel="stylesheet" href="assets/app.css?v=9">
 </head>
 <body>
 <div class="head-sticky">
@@ -17,10 +17,6 @@
     <span class="brand-name">ビジホスボード</span>
   </button>
   <div class="top-controls">
-    <label class="select-wrap meeting-select">
-      <span class="sr">定例会</span>
-      <select id="meetingSelect"></select>
-    </label>
     <label class="select-wrap role-select">
       <span class="role-label">見る人</span>
       <select id="roleSelect"></select>
@@ -30,10 +26,6 @@
 
 <nav class="tabs" id="tabs" role="tablist">
   <button role="tab" data-tab="meetings">定例会</button>
-  <button role="tab" data-tab="list">ビジター</button>
-  <button role="tab" data-tab="script">読み上げ</button>
-  <button role="tab" data-tab="greeter">グリーター</button>
-  <button role="tab" data-tab="after">後追い</button>
   <button role="tab" data-tab="import">取り込み</button>
   <button role="tab" data-tab="settings">設定</button>
   <span class="tab-ink" id="tabInk"></span>
@@ -43,10 +35,6 @@
 <aside class="sidebar" id="sidebar" aria-label="メニュー">
   <nav class="side-nav">
     <button class="side-item" data-tab="meetings"><span data-ic="calendar"></span>定例会</button>
-    <button class="side-item" data-tab="list"><span data-ic="users"></span>ビジター</button>
-    <button class="side-item" data-tab="script"><span data-ic="mic"></span>読み上げ</button>
-    <button class="side-item" data-tab="greeter"><span data-ic="door"></span>グリーター</button>
-    <button class="side-item" data-tab="after"><span data-ic="flag"></span>後追い</button>
     <button class="side-item" data-tab="import"><span data-ic="upload"></span>取り込み</button>
   </nav>
   <div class="side-bottom">
@@ -77,8 +65,8 @@
 <div class="set-menu" id="setMenu" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/config.js?v=7"></script>
-<script src="assets/demo-data.js?v=7"></script>
-<script src="assets/app.js?v=7"></script>
+<script src="assets/config.js?v=9"></script>
+<script src="assets/demo-data.js?v=9"></script>
+<script src="assets/app.js?v=9"></script>
 </body>
 </html>

@@ -278,8 +278,8 @@ table.matrix th:first-child, table.matrix td:first-child { text-align: left; }
 .ki-head:first-child { margin-top: 0; }
 .ki-head h3 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; }
 .ki-head .range { font-size: 13px; color: #CFCDC9; font-weight: 400; }
-.ki-head .sum { margin-left: auto; text-align: right; font-size: 13px; color: #CFCDC9; }
-.ki-head .sum b { color: #fff; font-size: 17px; }
+.ki-head .ki-sum { margin-left: auto; text-align: right; font-size: 13px; color: #CFCDC9; }
+.ki-head .ki-sum b { color: #fff; font-size: 17px; }
 .caret { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; transition: transform .2s; }
 .closed > .caret, .ki-head.closed .caret, .mt-row.closed .caret { transform: rotate(-90deg); }
 .ki-body.closed { display: none; }
@@ -305,9 +305,9 @@ table.matrix th:first-child, table.matrix td:first-child { text-align: left; }
 .ki-head h3 { white-space: nowrap; }
 @media (max-width: 600px) {
   .ki-head { flex-wrap: wrap; gap: 4px 10px; padding: 12px 14px; }
-  .ki-head .sum { margin-left: 0; width: 100%; text-align: left; }
-  .ki-head .sum br { display: none; }
-  .ki-head .sum b { margin-left: 2px; }
+  .ki-head .ki-sum { margin-left: 0; width: 100%; text-align: left; }
+  .ki-head .ki-sum br { display: none; }
+  .ki-head .ki-sum b { margin-left: 2px; }
   .filter-row select { flex: 1; }
   .filter-row input { min-width: 100%; }
   .mt-person { grid-template-columns: 3.6em minmax(0, 1fr) auto; }
@@ -340,3 +340,38 @@ input[type=checkbox] { accent-color: var(--key); }
 .ver-main { flex: 1; min-width: 0; }
 .ver-main b { display: block; }
 .ver-main small { color: var(--sub); }
+
+/* 定例会のページ：この回の情報をまとめる */
+.crumb .spacer { flex: 1; }
+.crumb { flex-wrap: wrap; }
+.mt-summary { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+.mt-sum-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.mt-sum-head h2 { margin: 0; font-size: 20px; }
+.sum-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.sum { background: var(--bg2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sum span { font-size: 12px; color: var(--sub); }
+.sum b { font-size: 22px; line-height: 1.2; }
+.sum small { font-size: 11px; color: var(--sub); }
+.sum.total { background: #373530; color: #fff; }
+.sum.total span { color: #CFCDC9; }
+.sum.edit { background: var(--key-soft); border: 1px solid #F3C99B; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; font-size: 18px; line-height: 1; cursor: pointer; flex: none; }
+.stepper input { width: 100%; min-width: 0; text-align: center; font-size: 20px; font-weight: 700; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; background: var(--bg); }
+.stepper button:disabled, .stepper input:disabled, input.mini:disabled { opacity: .6; }
+input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.subtabs { position: relative; display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 4px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs button { position: relative; z-index: 1; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; padding: 8px 12px; border-radius: 7px; font-weight: 700; color: var(--sub); cursor: pointer; white-space: nowrap; transition: color .3s; }
+.subtabs button[aria-selected="true"] { color: #fff; }
+.sub-ink { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 7px; background: var(--key); transition: transform .3s ease, width .3s ease; }
+.mt-top > svg.ic:last-child { color: var(--sub); }
+.mt-preview { padding: 0 16px 12px; color: var(--sub); font-size: 13px; }
+@media (max-width: 900px) { .sum-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .sum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stepper button { width: 36px; height: 36px; }
+  .subtabs button { padding: 8px 8px; font-size: 14px; }
+  .subtabs button svg.ic { display: none; }
+  .mt-sum-head h2 { font-size: 18px; }
+}
