@@ -21,7 +21,8 @@ window.VHB_DEMO = {
   meetings: [
     { id: 'mt-1209', date: '2026-12-09', no: 285, vhFixed: true },
     { id: 'mt-1202', date: '2026-12-02', no: 284, vhFixed: true },
-    { id: 'mt-1125', date: '2026-11-25', no: 283, vhFixed: true }
+    { id: 'mt-1125', date: '2026-11-25', no: 283, vhFixed: true },
+    { id: 'mt-0930', date: '2026-09-30', no: 275, vhFixed: true }
   ],
   currentMeetingId: 'mt-1209',
   // 定例会ごとの参加者（ビジター・ゲスト・代理）。id はサイボウズのレコード番号。
@@ -46,11 +47,17 @@ window.VHB_DEMO = {
     { id: '4803', meetingId: 'mt-1202', type: 'ビジター', num: 'V203', name: '杉本 亮介', kana: 'すぎもと りょうすけ', kanaOk: true, typeOk: true, category: '保険代理店', tempPre: 'C', phone: '090-2222-0003', email: '', sponsor: 'G', visit: '初回', host: 'm007', greeter: 'm008', han: 'A05', detail: '', after: { rank: 'C', comment: '今はタイミングではない', plan: '長期' } },
     { id: '4701', meetingId: 'mt-1125', type: 'ビジター', num: 'V201', name: '青木 美咲', kana: 'あおき みさき', kanaOk: true, typeOk: true, category: '税理士事務所', tempPre: 'C', phone: '090-1111-0001', email: 'aoki@example.com', sponsor: '山本 拓也', visit: '初回', host: 'm004', greeter: 'm008', han: 'A03', detail: '', after: { rank: 'B', comment: 'もう少し情報が欲しい。次回もう一度参加したい', plan: '来週' } }
   ],
+  // 28期の最後の回（期の切り替えを見せるため）
+  entriesExtra: [
+    { id: '4401', meetingId: 'mt-0930', type: 'ビジター', num: 'V201', name: '中島 涼', kana: 'なかじま りょう', kanaOk: true, typeOk: true, category: '動画制作', tempPre: 'B', phone: '090-3333-0001', email: '', sponsor: '中村 翔', visit: '初回', host: 'm005', greeter: 'm008', han: 'A07', detail: '', after: { rank: 'A', comment: '10月に入会', plan: '入会済み' } },
+    { id: '4402', meetingId: 'mt-0930', type: 'ビジター', num: 'V202', name: '原田 早紀', kana: 'はらだ さき', kanaOk: true, typeOk: true, category: 'パーソナルトレーナー', tempPre: 'C', phone: '090-3333-0002', email: '', sponsor: 'G', visit: '初回', host: 'm007', greeter: 'm009', han: 'A05', detail: '', after: { rank: 'C', comment: '今はタイミングではない', plan: '長期' } }
+  ],
   // 久保田さんの仕組みから受け取る欠席・代理（デモ）
   attendance: {
     'mt-1209': { absent: ['m014', 'm015'], dairi: [{ memberId: 'm013', entryId: '5010' }] },
     'mt-1202': { absent: ['m012'], dairi: [] },
-    'mt-1125': { absent: [], dairi: [] }
+    'mt-1125': { absent: [], dairi: [] },
+    'mt-0930': { absent: ['m014'], dairi: [] }
   },
   // デモ：取り直しで届く変更
   refresh: {

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ビジホスボード</title>
-<meta name="theme-color" content="#D9730D">
+<meta name="theme-color" content="#373530">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/app.css?v=2">
+<link rel="stylesheet" href="assets/app.css?v=5">
 </head>
 <body>
 <div class="head-sticky">
@@ -29,6 +29,7 @@
 </header>
 
 <nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" data-tab="meetings">定例会</button>
   <button role="tab" data-tab="list">ビジター</button>
   <button role="tab" data-tab="script">読み上げ</button>
   <button role="tab" data-tab="greeter">グリーター</button>
@@ -38,9 +39,26 @@
   <span class="tab-ink" id="tabInk"></span>
 </nav>
 </div>
-<div class="demo-band" id="demoBand">デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。</div>
-
-<main id="main"></main>
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="メニュー">
+  <nav class="side-nav">
+    <button class="side-item" data-tab="meetings"><span data-ic="calendar"></span>定例会</button>
+    <button class="side-item" data-tab="list"><span data-ic="users"></span>ビジター</button>
+    <button class="side-item" data-tab="script"><span data-ic="mic"></span>読み上げ</button>
+    <button class="side-item" data-tab="greeter"><span data-ic="door"></span>グリーター</button>
+    <button class="side-item" data-tab="after"><span data-ic="flag"></span>後追い</button>
+    <button class="side-item" data-tab="import"><span data-ic="upload"></span>取り込み</button>
+  </nav>
+  <div class="side-bottom">
+    <button class="side-item" data-tab="settings"><span data-ic="gear"></span>設定</button>
+  </div>
+</aside>
+<div class="content">
+  <h1 class="page-title" id="pageTitle"></h1>
+  <div class="demo-band" id="demoBand">デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。</div>
+  <main id="main"></main>
+</div>
+</div>
 
 <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
@@ -58,8 +76,8 @@
 <div class="menu" id="pressMenu" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/config.js?v=2"></script>
-<script src="assets/demo-data.js?v=2"></script>
-<script src="assets/app.js?v=2"></script>
+<script src="assets/config.js?v=5"></script>
+<script src="assets/demo-data.js?v=5"></script>
+<script src="assets/app.js?v=5"></script>
 </body>
 </html>

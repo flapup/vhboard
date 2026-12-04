@@ -5,7 +5,7 @@
 
   var CFG = window.VHB_CONFIG || {};
   var DEMO = window.VHB_DEMO;
-  var STORE_KEY = 'vhboard-demo-v1';
+  var STORE_KEY = 'vhboard-demo-v2';
   var PANEL_KEY = 'vhboard-panels';
 
   var ROLES = ['管理者', 'ビジホスリーダー', '三役', 'オープンネットワーカー', 'グリーター', 'ビジホス'];
@@ -63,6 +63,12 @@
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
     ban: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-4 3.6-6 6.5-6s5.5 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3.2 2.6 3.5 6"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    door: '<path d="M5 21V4a1 1 0 0 1 1-1h9v18"/><path d="M15 5h3a1 1 0 0 1 1 1v15M3 21h18M12 12h.01"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     lockfix: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="m9.5 16 2 2 3.5-3.5"/>'
   };
   function ic(name) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
@@ -81,6 +87,14 @@
     var d = new Date(+p[0], +p[1] - 1, +p[2]);
     return (+p[1]) + '/' + (+p[2]) + '（' + '日月火水木金土'.charAt(d.getDay()) + '）';
   }
+  /* 期：2026/10/1〜2027/3/31が29期。4/1と10/1に1つ上がる */
+  function kiOf(iso) { var p = String(iso).split('-'); return 29 + Math.floor((((+p[0]) - 2026) * 12 + (+p[1]) - 10) / 6); }
+  function kiRange(ki) {
+    var idx = (ki - 29) * 6, y = 2026 + Math.floor((9 + idx) / 12), m = ((9 + idx) % 12 + 12) % 12 + 1;
+    var ey = m === 10 ? y + 1 : y, em = m === 10 ? 3 : 9, ed = em === 3 ? 31 : 30;
+    return y + '/' + m + '/1〜' + ey + '/' + em + '/' + ed;
+  }
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function toast(msg) {
     var t = $('#toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2600);
@@ -98,9 +112,10 @@
 
   function fresh() {
     var d = clone(DEMO);
+    d.entries = d.entries.concat(d.entriesExtra || []); delete d.entriesExtra; delete d.refresh;
     d.settings = clone(DEFAULT_SETTINGS);
     d.role = '管理者';
-    d.tab = 'list';
+    d.tab = 'meetings';
     d.baseline = {};
     d.baseAttendance = {};
     d.lastFetch = {};
@@ -248,7 +263,8 @@
   }
 
   /* ---------- 画面の土台 ---------- */
-  var TABS = ['list', 'script', 'greeter', 'after', 'import', 'settings'];
+  var TABS = ['meetings', 'list', 'script', 'greeter', 'after', 'import', 'settings'];
+  var PAGE_TITLE = { meetings: '定例会ごとのビジター', list: 'ビジター一覧', script: '読み上げ資料（オープンネットワーカー）', greeter: 'グリーター資料', after: '後追い', import: '取り込み', settings: '設定' };
   function visibleTabs() {
     return TABS.filter(function (t) {
       if (t === 'settings' || t === 'import') return isEditor() || data.role === 'オープンネットワーカー';
@@ -258,8 +274,12 @@
   }
 
   function renderTop() {
-    $('#meetingSelect').innerHTML = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (m) {
-      return '<option value="' + m.id + '"' + (m.id === data.currentMeetingId ? ' selected' : '') + '>' + fmtDate(m.date) + (m.no ? ' 第' + m.no + '回' : '') + '</option>';
+    var byKi = {};
+    data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (m) { var k = kiOf(m.date); (byKi[k] = byKi[k] || []).push(m); });
+    $('#meetingSelect').innerHTML = Object.keys(byKi).sort(function (a, b) { return b - a; }).map(function (k) {
+      return '<optgroup label="' + k + '期">' + byKi[k].map(function (m) {
+        return '<option value="' + m.id + '"' + (m.id === data.currentMeetingId ? ' selected' : '') + '>' + k + '期 ' + fmtDate(m.date) + (m.no ? ' 第' + m.no + '回' : '') + '</option>';
+      }).join('') + '</optgroup>';
     }).join('');
     $('#roleSelect').innerHTML = ROLES.map(function (r) { return '<option' + (r === data.role ? ' selected' : '') + '>' + r + '</option>'; }).join('');
     $('#demoBand').hidden = CFG.mode !== 'demo';
@@ -269,6 +289,12 @@
       b.hidden = vt.indexOf(b.dataset.tab) < 0;
       b.setAttribute('aria-selected', b.dataset.tab === data.tab ? 'true' : 'false');
     });
+    $$('.side-item').forEach(function (b) {
+      b.hidden = vt.indexOf(b.dataset.tab) < 0;
+      b.classList.toggle('on', b.dataset.tab === data.tab);
+      if (b.dataset.tab === data.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('#pageTitle').textContent = PAGE_TITLE[data.tab] || '';
     moveInk();
   }
   function moveInk() {
@@ -280,7 +306,7 @@
 
   function render() {
     renderTop();
-    var fn = { list: renderList, script: renderScript, greeter: renderGreeter, after: renderAfter, import: renderImport, settings: renderSettings }[data.tab];
+    var fn = { meetings: renderMeetings, list: renderList, script: renderScript, greeter: renderGreeter, after: renderAfter, import: renderImport, settings: renderSettings }[data.tab];
     $('#main').innerHTML = fn();
     bindPanels();
     (BIND[data.tab] || function () { })();
@@ -325,6 +351,69 @@
       lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' +
       '<button class="btn small" id="ackChanges" type="button">' + ic('check') + '確認した</button></div>';
   }
+
+  /* ---------- 定例会ごとのビジター（期でまとめる） ---------- */
+  var BIND = {};
+  var mtOpen = {}; // 開いている定例会（この画面の中だけ）
+  var mtFilter = { ki: '', q: '' };
+  function renderMeetings() {
+    var curKi = kiOf(todayIso());
+    var kis = {}; data.meetings.forEach(function (m) { kis[kiOf(m.date)] = 1; });
+    var kiList = Object.keys(kis).map(Number).sort(function (a, b) { return b - a; });
+    var q = nospace(mtFilter.q);
+    var st = panelState();
+    var h = '<div class="filter-row"><select id="kiFilter"><option value="">すべての期</option>' + kiList.map(function (k) { return '<option value="' + k + '"' + (String(k) === String(mtFilter.ki) ? ' selected' : '') + '>' + k + '期' + (k === curKi ? '（今期）' : '') + '</option>'; }).join('') + '</select>' +
+      '<input type="search" id="mtSearch" placeholder="ビジターの名前・ふりがな・カテゴリーで探す" value="' + esc(mtFilter.q) + '"></div>';
+    var shown = 0;
+    kiList.forEach(function (k) {
+      if (mtFilter.ki && String(k) !== String(mtFilter.ki)) return;
+      var ms = data.meetings.filter(function (m) { return kiOf(m.date) === k; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      var rows = '', vsum = 0, gsum = 0;
+      ms.forEach(function (m) {
+        var list = entriesOf(m.id).slice().sort(numSort);
+        if (q) list = list.filter(function (e) { return nospace(e.name + e.kana + e.category + e.company).indexOf(q) >= 0; });
+        if (q && !list.length) return;
+        var c = counts(m.id); vsum += c.visitor; gsum += c.guest + c.dairi;
+        var cancels = entriesOf(m.id).filter(function (e) { return e.cancel; }).length;
+        var sa = entriesOf(m.id).filter(function (e) { return e.after && (e.after.rank === 'SA' || e.after.rank === 'A'); }).length;
+        var open = q ? true : (mtOpen[m.id] != null ? mtOpen[m.id] : m.id === data.currentMeetingId);
+        rows += '<div class="mt-row' + (open ? '' : ' closed') + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
+          '<div class="mt-top"><span class="caret"></span><span class="date">' + fmtDate(m.date) + '</span><span class="note" style="margin:0">' + (m.no ? '第' + m.no + '回' : '回数未設定') + '</span>' +
+          (m.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '') +
+          '<span class="nums"><span class="tag t-visitor">ビジター ' + c.visitor + '</span><span class="tag t-guest">ゲスト ' + c.guest + '</span>' + (c.dairi ? '<span class="tag t-dairi">代理 ' + c.dairi + '</span>' : '') +
+          (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (sa && canSee('after') ? '<span class="tag t-new">SA・A ' + sa + '</span>' : '') + '</span></div>' +
+          '<div class="mt-list">' + (list.length ? list.map(function (e) {
+            var a = e.after || {};
+            return '<div class="mt-person' + (e.cancel ? ' cancel' : '') + '"><span class="num" style="font-weight:700">' + esc(e.num || (e.type === '代理' ? '代理' : '―')) + '</span>' +
+              '<span><span class="nm">' + esc(e.name) + '</span>　<span class="note" style="margin:0">' + esc(e.kana || '') + '</span> ' + typeTag(e) + (revisits(e).length ? ' <span class="tag t-revisit">再訪</span>' : '') + '</span>' +
+              (canSee('after') && a.rank ? '<span class="rank-badge' + (a.rank === 'SA' ? ' sa' : '') + '" title="' + RANK_LABEL[a.rank] + '">' + a.rank + '</span>' : '<span></span>') +
+              '<span class="sub">' + esc(e.category || '') + '／紹介者：' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '―')) + '／ビジホス：' + esc(memberName(e.host, e.hostName) || '未定') + (canSee('after') && a.comment ? '／' + esc(a.comment) : '') + '</span></div>';
+          }).join('') : '<div class="empty">参加者はいません。</div>') +
+          '<div class="mt-actions"><button class="btn small primary" data-go="list" data-id="' + m.id + '" type="button">' + ic('users') + 'この回の一覧を開く</button>' +
+          '<button class="btn small" data-go="script" data-id="' + m.id + '" type="button">' + ic('mic') + '読み上げ</button>' +
+          '<button class="btn small" data-go="greeter" data-id="' + m.id + '" type="button">' + ic('door') + 'グリーター</button>' +
+          (canSee('after') ? '<button class="btn small" data-go="after" data-id="' + m.id + '" type="button">' + ic('flag') + '後追い</button>' : '') + '</div></div></div>';
+        shown++;
+      });
+      if (!rows) return;
+      var closed = st['ki-' + k] === 'closed';
+      h += '<div class="ki-head' + (closed ? ' closed' : '') + '" data-ki="' + k + '"><h3><span class="caret"></span>' + k + '期' + (k === curKi ? ' <span class="tag t-visitor">今期</span>' : '') + '</h3><span class="range">' + kiRange(k) + '</span>' +
+        '<span class="sum">定例会 ' + ms.length + '回　<br>ビジター <b>' + vsum + '名</b>　ゲスト・代理 ' + gsum + '名</span></div>' +
+        '<div class="ki-body' + (closed ? ' closed' : '') + '">' + rows + '</div>';
+    });
+    if (!shown) h += '<div class="empty">当てはまる定例会がありません。</div>';
+    return h;
+  }
+  BIND.meetings = function () {
+    $('#kiFilter').onchange = function (ev) { mtFilter.ki = ev.target.value; render(); };
+    var srch = $('#mtSearch');
+    srch.oninput = function () { mtFilter.q = srch.value; clearTimeout(srch._t); srch._t = setTimeout(function () { render(); var s2 = $('#mtSearch'); s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); }, 250); };
+    $$('.ki-head').forEach(function (hd) {
+      hd.onclick = function () { var st = panelState(), k = 'ki-' + hd.dataset.ki; var c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
+    });
+    $$('.mt-top').forEach(function (t) { t.onclick = function () { var r = t.parentNode; var c = !r.classList.contains('closed'); r.classList.toggle('closed', c); mtOpen[r.dataset.mt] = !c; }; });
+    $$('[data-go]').forEach(function (b) { b.onclick = function () { data.currentMeetingId = b.dataset.id; data.tab = b.dataset.go; save(); render(); window.scrollTo(0, 0); }; });
+  };
 
   /* ---------- ビジター一覧 ---------- */
   function cardHtml(e, d) {
@@ -385,11 +474,10 @@
         if (!g[1].length) return '';
         return '<div class="section-label">' + g[0] + '（' + g[1].length + '名）</div><div class="cards">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div>';
       }).join('');
-    h += panel('list', fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body, tools);
+    h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body, tools);
     return h;
   }
 
-  var BIND = {};
   BIND.list = function () {
     var ack = $('#ackChanges'); if (ack) ack.onclick = ackChanges;
     var fx = $('#fixVH'); if (fx) fx.onclick = function () {
@@ -914,9 +1002,11 @@
   function init() {
     data.entries.forEach(function (e) { if (e.imported && data.imported) { } });
     $('#brand').onclick = function () { location.reload(); };
+    $('.topbar').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget || ev.target.classList.contains('top-controls')) location.reload(); }); // ヘッダーの何もないところで読み直す
     $('#meetingSelect').onchange = function (ev) { data.currentMeetingId = ev.target.value; save(); render(); };
     $('#roleSelect').onchange = function (ev) { data.role = ev.target.value; save(); render(); toast('「' + data.role + '」として見ています'); };
-    $$('#tabs button').forEach(function (b) { b.onclick = function () { data.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0); }; });
+    $$('#tabs button, .side-item').forEach(function (b) { b.onclick = function () { data.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0); }; });
+    $$('[data-ic]').forEach(function (el) { el.outerHTML = ic(el.dataset.ic); });
     addEventListener('resize', moveInk);
     bindSheet();
     render();
