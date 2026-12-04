@@ -69,6 +69,7 @@
     door: '<path d="M5 21V4a1 1 0 0 1 1-1h9v18"/><path d="M15 5h3a1 1 0 0 1 1 1v15M3 21h18M12 12h.01"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     chev: '<path d="m9 6 6 6-6 6"/>',
     back: '<path d="m15 6-6 6 6 6"/>',
@@ -270,12 +271,12 @@
   }
 
   /* ---------- 画面の土台 ---------- */
-  var TABS = ['meetings', 'import', 'settings'];
-  var SUBS = ['list', 'script', 'greeter', 'after'];
-  var SUB_LABEL = { list: '参加者', script: '読み上げ', greeter: 'グリーター', after: '後追い' };
-  var SUB_ICON = { list: 'users', script: 'mic', greeter: 'door', after: 'flag' };
-  var PAGE_TITLE = { meetings: '定例会', import: '取り込み', settings: '設定' };
-  function visibleSubs() { return SUBS.filter(function (x) { return x !== 'after' || canSee('after'); }); }
+  var TABS = ['meetings', 'follow', 'import', 'settings'];
+  var SUBS = ['list', 'assign', 'script', 'greeter'];
+  var SUB_LABEL = { list: '参加者', assign: '担当決め', script: '読み上げ', greeter: 'グリーター' };
+  var SUB_ICON = { list: 'users', assign: 'shuffle', script: 'mic', greeter: 'door' };
+  var PAGE_TITLE = { meetings: '定例会', follow: '後追い', import: '取り込み', settings: '設定' };
+  function visibleSubs() { return SUBS.slice(); }
   function openMeetingPage(mid, sub) {
     if (mid) data.currentMeetingId = mid;
     data.tab = 'meetings'; data.openMeeting = true; data.sub = sub || 'list';
@@ -284,12 +285,14 @@
   function visibleTabs() {
     return TABS.filter(function (t) {
       if (t === 'settings' || t === 'import') return isEditor() || data.role === 'オープンネットワーカー';
+      if (t === 'follow') return canSee('after');
       return true;
     });
   }
 
   function renderTop() {
-    if (SUBS.indexOf(data.tab) >= 0) { data.sub = data.tab; data.tab = 'meetings'; data.openMeeting = true; } // 以前の保存データ
+    if (data.tab === 'after' || data.sub === 'after') { data.tab = 'follow'; data.sub = 'list'; data.openMeeting = false; } // 以前の保存データ
+    if (SUBS.indexOf(data.tab) >= 0) { data.sub = data.tab; data.tab = 'meetings'; data.openMeeting = true; }
     if (!meeting()) { data.openMeeting = false; if (data.meetings[0]) data.currentMeetingId = data.meetings[0].id; }
     $('#roleSelect').innerHTML = ROLES.map(function (r) { return '<option' + (r === data.role ? ' selected' : '') + '>' + r + '</option>'; }).join('');
     $('#demoBand').hidden = CFG.mode !== 'demo';
@@ -319,7 +322,7 @@
   function render() {
     renderTop();
     var key = data.tab === 'meetings' && data.openMeeting ? 'meetingPage' : data.tab;
-    var fn = { meetings: renderMeetings, meetingPage: renderMeetingPage, import: renderImport, settings: renderSettings }[key];
+    var fn = { meetings: renderMeetings, meetingPage: renderMeetingPage, follow: renderFollow, import: renderImport, settings: renderSettings }[key];
     $('#main').innerHTML = fn();
     bindPanels();
     (BIND[key] || function () { })();
@@ -455,7 +458,7 @@
     h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
-    h += { list: renderList, script: renderScript, greeter: renderGreeter, after: renderAfter }[data.sub]();
+    h += { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]();
     return h;
   }
   BIND.meetingPage = function () {
@@ -890,24 +893,52 @@
   };
 
   /* ---------- 後追い ---------- */
-  function renderAfter() {
-    var mid = data.currentMeetingId, mt = meeting();
-    var list = entriesOf(mid).filter(function (e) { return !e.cancel && e.type !== '他チャプター'; }).sort(numSort);
-    var tally = {}; RANKS.forEach(function (r) { tally[r] = 0; });
-    list.forEach(function (e) { if (e.after && e.after.rank) tally[e.after.rank] = (tally[e.after.rank] || 0) + 1; });
-    var h = '<div class="stats">' + RANKS.map(function (r) { return '<div class="stat"><b>' + tally[r] + '</b><span>' + r + '　' + RANK_LABEL[r] + '</span></div>'; }).join('') + '</div>';
-    var body = list.length ? list.map(function (e) {
-      var a = e.after || {}; var host = memberName(e.host, e.hostName);
-      return '<div class="after-row" data-id="' + e.id + '"><div class="row1" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(e.num || '代理') + ' ' + esc(e.name) + '</b>' + typeTag(e) +
-        '<span class="note" style="margin:0">' + esc(e.category || '') + '／ビジホス：' + esc(host || '未定') + (canSee('tempPre') && e.tempPre ? '／事前：' + esc(e.tempPre) : '') + '</span></div>' +
+  /* ---------- 後追い（定例会をまたいで一覧にする） ---------- */
+  var followFilter = { rank: 'open', ki: '', q: '' };
+  function followRows() {
+    var q = nospace(followFilter.q);
+    return data.entries.filter(function (e) {
+      var m = meeting(e.meetingId); if (!m || e.cancel || e.type === '他チャプター' || e.type === '代理') return false;
+      var r = (e.after && e.after.rank) || '';
+      if (followFilter.rank === 'open' && (r === 'C' || r === 'D' || /入会済み|後追い無し/.test((e.after && e.after.plan) || ''))) return false;
+      if (followFilter.rank === 'none' && r) return false;
+      if (RANKS.indexOf(followFilter.rank) >= 0 && r !== followFilter.rank) return false;
+      if (followFilter.ki && String(kiOf(m.date)) !== String(followFilter.ki)) return false;
+      if (q && nospace(e.name + e.kana + e.category + e.company + e.sponsor).indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) { var da = meeting(a.meetingId).date, db = meeting(b.meetingId).date; return da < db ? 1 : da > db ? -1 : numSort(a, b); });
+  }
+  function renderFollow() {
+    var all = data.entries.filter(function (e) { return meeting(e.meetingId) && !e.cancel && e.type !== '他チャプター' && e.type !== '代理'; });
+    var tally = { none: 0 }; RANKS.forEach(function (r) { tally[r] = 0; });
+    all.forEach(function (e) { var r = e.after && e.after.rank; if (r) tally[r]++; else tally.none++; });
+    var kis = {}; data.meetings.forEach(function (m) { kis[kiOf(m.date)] = 1; });
+    var opts = [['open', '後追い中（C・D・入会済みを除く）'], ['all', 'すべて'], ['none', '未評価'] ].concat(RANKS.map(function (r) { return [r, r + '　' + RANK_LABEL[r]]; }));
+    var h = '<div class="stats">' + RANKS.map(function (r) { return '<button type="button" class="stat stat-btn' + (followFilter.rank === r ? ' on' : '') + '" data-frank="' + r + '"><b>' + tally[r] + '</b><span>' + r + '　' + RANK_LABEL[r] + '</span></button>'; }).join('') + '</div>';
+    h += '<div class="filter-row"><select id="fRank">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (followFilter.rank === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<select id="fKi"><option value="">すべての期</option>' + Object.keys(kis).sort(function (a, b) { return b - a; }).map(function (k) { return '<option value="' + k + '"' + (String(k) === String(followFilter.ki) ? ' selected' : '') + '>' + k + '期</option>'; }).join('') + '</select>' +
+      '<input type="search" id="fQ" placeholder="名前・ふりがな・カテゴリー・紹介者で探す" value="' + esc(followFilter.q) + '"></div>';
+    var rows = followRows();
+    var body = rows.length ? rows.map(function (e) {
+      var a = e.after || {}, host = memberName(e.host, e.hostName), m = meeting(e.meetingId), rv = revisits(e);
+      return '<div class="after-row" data-id="' + e.id + '"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(e.name) + '</b><span class="note" style="margin:0">' + esc(e.kana || '') + '</span>' + typeTag(e) +
+        (rv.length ? '<span class="tag t-revisit">' + (rv.length + 1) + '回目</span>' : '') +
+        '<button type="button" class="linkish" data-gomt="' + m.id + '">' + kiOf(m.date) + '期 ' + fmtDate(m.date) + (m.no ? ' 第' + m.no + '回' : '') + '</button></div>' +
+        '<div class="note" style="margin:0">' + esc(e.category || '') + '／紹介者：' + esc(e.sponsor || '―') + '／ビジホス：' + esc(host || '未定') + (canSee('tempPre') && e.tempPre ? '／事前：' + esc(e.tempPre) : '') + '</div>' +
         '<div class="rank">' + RANKS.map(function (r) { return '<button type="button" data-rank="' + r + '" class="' + (a.rank === r ? 'on' : '') + '" title="' + RANK_LABEL[r] + '">' + r + '</button>'; }).join('') + '</div>' +
         '<input class="inp" type="text" data-plan placeholder="次の動き・時期（例：来週中、長期）" value="' + esc(a.plan || '') + '">' +
         '<textarea data-comment placeholder="どんな状況か">' + esc(a.comment || '') + '</textarea></div>';
-    }).join('') : '<div class="empty">この回の後追い対象はいません。</div>';
-    h += panel('after', fmtDate(mt.date) + 'の後追い', list.length + '名', '<p class="note">事後の温度感（SA＝すぐ入会手続き、A〜D）と状況のコメントを入れます。入れたらその場で保存されます。今の後追い資料の形がわかったら、項目を足します。</p>' + body);
+    }).join('') : '<div class="empty">当てはまる人はいません。</div>';
+    h += panel('follow', '後追いの一覧', rows.length + '名', '<p class="note">定例会をまたいで、来てくれたビジター・ゲストを新しい順に並べます。事後の温度感（SA＝すぐ入会手続き、A〜D）と状況を入れると、その場で保存されます。日付を押すとその回のページを開きます。</p>' + body);
     return h;
   }
-  BIND.after = function () {
+  BIND.follow = function () {
+    function rerender() { render(); }
+    $('#fRank').onchange = function (ev) { followFilter.rank = ev.target.value; rerender(); };
+    $('#fKi').onchange = function (ev) { followFilter.ki = ev.target.value; rerender(); };
+    var fq = $('#fQ'); fq.oninput = function () { followFilter.q = fq.value; clearTimeout(fq._t); fq._t = setTimeout(function () { rerender(); var f2 = $('#fQ'); f2.focus(); f2.setSelectionRange(f2.value.length, f2.value.length); }, 250); };
+    $$('[data-frank]').forEach(function (b) { b.onclick = function () { followFilter.rank = followFilter.rank === b.dataset.frank ? 'open' : b.dataset.frank; rerender(); }; });
+    $$('[data-gomt]').forEach(function (b) { b.onclick = function () { openMeetingPage(b.dataset.gomt, 'list'); save(); render(); window.scrollTo(0, 0); }; });
     $$('.after-row').forEach(function (row) {
       var e = getEntry(row.dataset.id);
       function a() { e.after = e.after || {}; return e.after; }
@@ -915,6 +946,58 @@
       $('[data-plan]', row).oninput = function (ev) { a().plan = ev.target.value; save(); };
       $('[data-comment]', row).oninput = function (ev) { a().comment = ev.target.value; save(); };
     });
+  };
+
+  /* ---------- 担当決め（定例会ごと） ---------- */
+  function renderAssign() {
+    var mid = data.currentMeetingId, ed = isEditor(), dis = ed ? '' : ' disabled';
+    var list = entriesOf(mid).filter(function (e) { return !e.cancel; }).sort(numSort);
+    var hosts = data.members.filter(function (m) { return hasRole(m, 'ビジホス'); });
+    var greeters = data.members.filter(function (m) { return hasRole(m, 'グリーター'); });
+    function load(field, id) { return list.filter(function (e) { return e[field] === id; }).length; }
+    var noHost = list.filter(function (e) { return !e.host; }).length, noGreeter = list.filter(function (e) { return !e.greeter; }).length;
+    var h = ed ? '' : '<div class="hidden-info" style="margin-bottom:12px">' + ic('lock') + '担当を決められるのは、管理者・ビジホスのリーダー・三役です。今は見るだけです。</div>';
+    h += '<div class="assign-load"><div class="load-col"><div class="load-head">' + ic('user') + 'ビジホス' + (noHost ? '<span class="tag t-warn">未定 ' + noHost + '</span>' : '<span class="tag t-ok">全員決定</span>') + '</div>' +
+      hosts.map(function (m) { var n = load('host', m.id); return '<div class="load-row"><span>' + esc(m.name) + '</span><span class="bar"><i style="width:' + Math.min(100, n * 25) + '%"></i></span><b>' + n + '</b></div>'; }).join('') + '</div>' +
+      '<div class="load-col"><div class="load-head">' + ic('door') + 'グリーター' + (noGreeter ? '<span class="tag t-warn">未定 ' + noGreeter + '</span>' : '<span class="tag t-ok">全員決定</span>') + '</div>' +
+      greeters.map(function (m) { var n = load('greeter', m.id); return '<div class="load-row"><span>' + esc(m.name) + '</span><span class="bar"><i style="width:' + Math.min(100, n * 20) + '%"></i></span><b>' + n + '</b></div>'; }).join('') + '</div></div>';
+    var tools = ed ? '<button class="btn small" type="button" id="autoAssign">' + ic('shuffle') + '未定の人を自動で振り分ける</button>' : '';
+    var rows = list.map(function (e) {
+      return '<div class="as-row" data-id="' + e.id + '"><div class="as-who"><b>' + esc(e.num || '代理') + '</b> ' + esc(e.name) + ' ' + typeTag(e) +
+        '<small>' + esc(e.category || '') + '／紹介者：' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '―')) + '</small></div>' +
+        '<label class="as-field"><span>番号</span><input type="text" class="inp" data-asnum value="' + esc(e.num || '') + '"' + (e.type === '代理' ? ' disabled placeholder="代理人"' : dis) + '></label>' +
+        '<label class="as-field"><span>ビジホス</span><select class="inp' + (e.host ? '' : ' empty-sel') + '" data-ashost' + dis + '>' + opt(hosts.map(function (m) { return { v: m.id, l: m.name + '（' + load('host', m.id) + '）' }; }), e.host, e.hostName ? e.hostName + '（DBにない名前）' : '未定') + '</select></label>' +
+        '<label class="as-field"><span>グリーター</span><select class="inp' + (e.greeter ? '' : ' empty-sel') + '" data-asgreeter' + dis + '>' + opt(greeters.map(function (m) { return { v: m.id, l: m.name + '（' + load('greeter', m.id) + '）' }; }), e.greeter, '未定') + '</select></label></div>';
+    }).join('');
+    h += panel('assign', '担当の割り振り', list.length + '名', '<p class="note">ビジターとゲストごとに、担当ビジホスと担当グリーターを決めます。かっこの中は、その人がいま何人担当しているかです。ゲストの番号は部屋ごとに同じにします（例：同じ部屋のGE01）。決めた担当は、グリーター資料とZoomの表示名にすぐ反映されます。</p>' +
+      (rows || '<div class="empty">この回のビジター・ゲストはいません。</div>'), tools);
+    return h;
+  }
+  BIND.assign = function () {
+    $$('.as-row').forEach(function (row) {
+      var e = getEntry(row.dataset.id);
+      var hs = $('[data-ashost]', row); hs.onchange = function () { e.host = hs.value; if (e.host) e.hostName = ''; save(); render(); };
+      var gs = $('[data-asgreeter]', row); gs.onchange = function () { e.greeter = gs.value; save(); render(); };
+      var ns = $('[data-asnum]', row); ns.onchange = function () { e.num = ns.value.trim().toUpperCase(); e.numManual = !!e.num; assignNumbers(e.meetingId); save(); render(); };
+    });
+    var au = $('#autoAssign'); if (au) au.onclick = function () {
+      busy(au, '振り分け中…', 500, function () {
+        var list = entriesOf().filter(function (e) { return !e.cancel; }).sort(numSort);
+        var hosts = data.members.filter(function (m) { return hasRole(m, 'ビジホス'); });
+        var greeters = data.members.filter(function (m) { return hasRole(m, 'グリーター'); });
+        function least(arr, field) { var best = null, bn = 1e9; arr.forEach(function (m) { var n = list.filter(function (e) { return e[field] === m.id; }).length; if (n < bn) { bn = n; best = m; } }); return best; }
+        var n = 0;
+        list.forEach(function (e) {
+          if (!e.host && !e.hostName && hosts.length) {
+            // 同じ番号（同じ部屋）のゲストがいれば、その人と同じビジホスにする
+            var mate = e.num && /^G/.test(e.num) && list.find(function (o) { return o !== e && o.num === e.num && o.host; });
+            e.host = mate ? mate.host : least(hosts, 'host').id; n++;
+          }
+          if (!e.greeter && greeters.length) { e.greeter = least(greeters, 'greeter').id; n++; }
+        });
+        assignNumbers(); save(); render(); toast(n ? '未定だった担当を振り分けました（' + n + '件）。必要なら手で直してください' : '未定の担当はありませんでした');
+      });
+    };
   };
 
   /* ---------- 取り込み ---------- */

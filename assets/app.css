@@ -388,3 +388,30 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .zbtn.copied .zicon svg { display: none; }
 .zbtn.copied .zicon::after { content: "コピー済み"; font-size: 12px; font-weight: 700; color: var(--green); }
 .g-card dl { grid-template-columns: 4em 1fr; }
+
+/* 後追い */
+.stat-btn { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.stat-btn.on { border-color: var(--key); background: var(--key-soft); }
+.linkish { border: 0; background: none; color: var(--key); font-weight: 600; cursor: pointer; padding: 0; font-size: 13px; }
+.linkish:hover { text-decoration: underline; }
+/* 担当決め */
+.assign-load { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.load-col { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.load-head { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 6px; }
+.load-row { display: grid; grid-template-columns: 7em 1fr 2em; gap: 8px; align-items: center; font-size: 14px; padding: 3px 0; }
+.load-row .bar { height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+.load-row .bar i { display: block; height: 100%; background: var(--key); border-radius: 4px; }
+.load-row b { text-align: right; }
+.as-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 6em minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.as-row:first-of-type { border-top: 0; }
+.as-who small { display: block; color: var(--sub); font-size: 12px; }
+.as-field span { display: none; font-size: 12px; color: var(--sub); font-weight: 600; }
+.as-field .inp { padding: 7px 8px; }
+.empty-sel { border-color: #F1B3B3 !important; background: #FFF7F7 !important; }
+@media (max-width: 760px) {
+  .assign-load { grid-template-columns: 1fr; }
+  .as-row { grid-template-columns: 1fr 1fr; }
+  .as-who { grid-column: 1 / 3; }
+  .as-field span { display: block; }
+  .as-field:first-of-type { grid-column: 1 / 3; }
+}
