@@ -405,7 +405,16 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .as-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 6em minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .as-row:first-of-type { border-top: 0; }
 .as-who small { display: block; color: var(--sub); font-size: 12px; }
-.as-field span { display: none; font-size: 12px; color: var(--sub); font-weight: 600; }
+.as-field span { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); font-weight: 700; margin-bottom: 3px; }
+.as-field span svg { width: 14px; height: 14px; }
+.as-field.f-host span { color: var(--key); }
+.as-field.f-greeter span { color: #337EA9; }
+.as-row { align-items: end; }
+.load-sub { font-size: 12px; color: var(--sub); font-weight: 400; }
+.vh-row { display: grid; grid-template-columns: 7em 1fr; gap: 8px; font-size: 14px; padding: 3px 0; }
+.vh-row.free span:last-child { color: var(--sub); }
+.vh-row.dup span:last-child { color: #D44C47; }
+.load-foot { margin: 6px 0 0; font-size: 12px; color: var(--sub); }
 .as-field .inp { padding: 7px 8px; }
 .empty-sel { border-color: #F1B3B3 !important; background: #FFF7F7 !important; }
 @media (max-width: 760px) {
@@ -415,3 +424,23 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
   .as-field span { display: block; }
   .as-field:first-of-type { grid-column: 1 / 3; }
 }
+
+/* 欠席者の登録 */
+.abs-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.abs-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.abs-head svg { width: 16px; height: 16px; }
+.abs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.abs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: #FBECDD; color: #49290E; font-size: 14px; font-weight: 600; }
+.abs-chip.link { background: var(--bg2); color: var(--text); padding-right: 10px; }
+.abs-chip small { font-size: 11px; color: var(--sub); font-weight: 400; }
+.abs-chip button { border: 0; background: transparent; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; color: inherit; }
+.abs-chip button:hover { background: rgba(0,0,0,.08); }
+.abs-chip button svg { width: 14px; height: 14px; }
+.abs-search { position: relative; margin-top: 10px; max-width: 520px; }
+.abs-results { margin-top: 4px; display: grid; gap: 2px; }
+.abs-hit { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; text-align: left; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, #fff); cursor: pointer; font: inherit; color: inherit; }
+.abs-hit:hover:not([disabled]) { border-color: var(--key); }
+.abs-hit[disabled] { opacity: .6; cursor: default; }
+.abs-hit small { color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abs-plus svg { width: 16px; height: 16px; color: var(--key); }
+.abs-empty { font-size: 13px; color: var(--sub); padding: 6px 2px; }
