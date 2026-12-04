@@ -63,9 +63,12 @@ mark { background: #FCE3C8; color: inherit; padding: 0 3px; border-radius: 3px; 
 .tabs button { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 2px 7px; color: var(--sub); cursor: pointer; font-weight: 600; font-size: 11px;
   display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 56px; justify-content: center; }
 .tabs button svg { width: 24px; height: 24px; }
-.tabs button[aria-selected="true"] { color: var(--key); }
+.tabs { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+.tabs button { min-height: 52px; border-radius: 12px; transition: background .2s ease, color .2s ease; }
+/* 選んでいるメニューは黒で塗りつぶす（FLAPUP Boardのサイドバーと同じ） */
+.tabs button[aria-selected="true"] { background: #373530; color: #fff; }
 .tabs button[hidden] { display: none; }
-.tab-ink { position: absolute; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--key); transition: transform .3s ease, width .3s ease; left: 0; }
+.tab-ink { display: none; }
 @media (max-width: 1023px) {
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
