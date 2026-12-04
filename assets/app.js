@@ -569,7 +569,7 @@
         var sa = entriesOf(m.id).filter(function (e) { return e.after && (e.after.rank === 'SA' || e.after.rank === 'A'); }).length;
         rows += '<div class="mt-row' + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
           '<div class="mt-top" data-open="' + m.id + '"><span class="date">' + fmtDate(m.date) + '</span><span class="note" style="margin:0">' + (m.no ? '第' + m.no + '回' : '回数未設定') + '</span>' +
-          (m.vhFixed ? '<span class="tag t-visitor">VH確定</span>' : '') + (sheetOf(m.id) ? '<span class="tag t-cancel">原稿あり</span>' : '') +
+          (m.vhFixed ? '<span class="tag t-dark">VH確定</span>' : '') + (sheetOf(m.id) ? '<span class="tag t-dark">原稿あり</span>' : '') +
           '<span class="nums"><span class="tag t-visitor">ビジター ' + c.visitor + '</span><span class="tag t-guest">ゲスト ' + c.guest + '</span>' + (c.dairi ? '<span class="tag t-dairi">代理 ' + c.dairi + '</span>' : '') +
           '<span class="tag t-cancel">欠席 ' + c.absent + '</span><span class="tag t-cancel">総勢 ' + c.total + '</span>' + (sa && canSee('after') ? '<span class="tag t-new">SA・A ' + sa + '</span>' : '') + '</span>' + ic('chev') + '</div>' +
           (q ? '<div class="mt-list">' + list.map(function (e) {
@@ -648,9 +648,9 @@
       '<button class="btn small" type="button" id="mtPrev"' + (prev ? '' : ' disabled') + '>' + ic('back') + '前の回</button>' +
       '<button class="btn small" type="button" id="mtNext"' + (next ? '' : ' disabled') + '>次の回' + ic('chev') + '</button></nav>';
     h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2><span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>' +
-      '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-visitor">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
+      '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-dark">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
-      (sheetOf(mid) ? '<span class="tag t-cancel">原稿あり</span>' : '') + '</div>' +
+      (sheetOf(mid) ? '<span class="tag t-dark">原稿あり</span>' : '') + '</div>' +
       '<div class="tally"><div class="tally-total"><span>総勢</span><b>' + c.total + '<small>名</small></b></div>' +
       '<p class="tally-formula">メンバー ' + c.member + '＋ビジター ' + c.visitor + '＋ゲスト ' + c.guest + '＋代理 ' + c.dairi + '</p></div>' +
       '<div class="tally-row">' +
