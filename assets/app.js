@@ -364,10 +364,43 @@
     }
     render(); window.scrollTo(0, 0);
   }
+  /* 定例会のページ：中のメニュー（参加者・担当決め・読み上げ・グリーター）も左右で切り替える */
+  var subInkFrom = null;
+  function onMeetingPage() { return data.tab === 'meetings' && data.openMeeting && meeting(); }
+  function goSub(sub, dir) {
+    if (sub === data.sub) return;
+    var on = $('.subtabs [aria-selected="true"]'); subInkFrom = on ? { x: on.offsetLeft, w: on.offsetWidth } : null;
+    data.sub = sub; save(); render();
+    var sb = $('#subBody');
+    if (dir && sb && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sb.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); setTimeout(function () { sb.classList.remove('slide-l', 'slide-r'); }, 320); }
+    var bar = $('.subtabs'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function bindSubBarDrag() {
+    var bar = $('.subtabs'), ink = $('#subInk'); if (!bar || !ink) return;
+    var on = false, moved = false, bx = 0;
+    function btnAt(x) { var hit = null; $$('.subtabs button').forEach(function (b) { var r = b.getBoundingClientRect(); if (x >= r.left && x <= r.right) hit = b; }); return hit; }
+    bar.addEventListener('touchstart', function (ev) { on = true; moved = false; bx = ev.touches[0].clientX; }, { passive: true });
+    bar.addEventListener('touchmove', function (ev) {
+      if (!on) return; var x = ev.touches[0].clientX; if (Math.abs(x - bx) > 8) moved = true; if (!moved) return;
+      if (ev.cancelable) ev.preventDefault();
+      var b = btnAt(x); if (!b) return;
+      ink.style.width = b.offsetWidth + 'px'; ink.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+      $$('.subtabs button').forEach(function (o) { o.classList.toggle('hover', o === b); });
+    }, { passive: false });
+    bar.addEventListener('touchend', function (ev) {
+      if (!on) return; on = false;
+      $$('.subtabs button').forEach(function (o) { o.classList.remove('hover'); });
+      if (!moved) return; ev.preventDefault();
+      var b = btnAt(ev.changedTouches[0].clientX), vs = visibleSubs();
+      if (!b || b.dataset.sub === data.sub) { var cur = $('.subtabs [aria-selected="true"]'); ink.style.width = cur.offsetWidth + 'px'; ink.style.transform = 'translateX(' + cur.offsetLeft + 'px)'; return; }
+      goSub(b.dataset.sub, vs.indexOf(b.dataset.sub) - vs.indexOf(data.sub));
+    }, { passive: false });
+  }
   function bindSwipe() {
     var el = document.querySelector('.content'), mn = $('#main');
     var sx = 0, sy = 0, st = 0, ok = false, mode = '';
-    function neighbor(d) { var vt = visibleTabs(), j = vt.indexOf(data.tab) + d; return j >= 0 && j < vt.length ? vt[j] : null; }
+    var tgt = mn, sub = false;
+    function neighbor(d) { var vt = sub ? visibleSubs() : visibleTabs(), j = vt.indexOf(sub ? data.sub : data.tab) + d; return j >= 0 && j < vt.length ? vt[j] : null; }
     function canStart(t) {
       if (innerWidth >= 1024 || !$('#sheet').hidden) return false;
       if (t.closest('input, textarea, select, .subtabs, [data-noswipe]')) return false;
@@ -379,6 +412,8 @@
     el.addEventListener('touchstart', function (ev) {
       ok = false; mode = '';
       if (ev.touches.length !== 1 || !canStart(ev.target)) return;
+      sub = !!onMeetingPage(); tgt = sub ? ($('#subBody') || mn) : mn;
+      if (sub && !ev.target.closest('#subBody')) return; // 定例会のページでは、中のメニューの下だけで切り替える
       sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; st = Date.now(); ok = true;
     }, { passive: true });
     el.addEventListener('touchmove', function (ev) {
@@ -388,9 +423,9 @@
       if (mode !== 'x') return;
       if (ev.cancelable) ev.preventDefault();
       var edge = !neighbor(dx < 0 ? 1 : -1);
-      mn.style.transition = 'none';
-      mn.style.transform = 'translateX(' + (edge ? dx * 0.2 : dx * 0.6) + 'px)';
-      mn.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
+      tgt.style.transition = 'none';
+      tgt.style.transform = 'translateX(' + (edge ? dx * 0.2 : dx * 0.6) + 'px)';
+      tgt.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
     }, { passive: false });
     function release(ev) {
       if (!ok) return; ok = false;
@@ -398,13 +433,14 @@
       mode = '';
       var dx = ev.changedTouches[0].clientX - sx, fast = Math.abs(dx) > 30 && Date.now() - st < 250;
       var next = neighbor(dx < 0 ? 1 : -1);
-      mn.style.transition = 'transform .2s ease, opacity .2s ease';
+      var t = tgt;
+      t.style.transition = 'transform .2s ease, opacity .2s ease';
       if (next && (Math.abs(dx) > innerWidth * 0.22 || fast)) {
-        mn.style.transform = 'translateX(' + (dx < 0 ? -innerWidth * 0.5 : innerWidth * 0.5) + 'px)'; mn.style.opacity = '0';
-        setTimeout(function () { mn.style.transition = 'none'; mn.style.transform = ''; mn.style.opacity = ''; goTab(next, dx < 0 ? 1 : -1); }, 160);
+        t.style.transform = 'translateX(' + (dx < 0 ? -innerWidth * 0.5 : innerWidth * 0.5) + 'px)'; t.style.opacity = '0';
+        setTimeout(function () { t.style.transition = 'none'; t.style.transform = ''; t.style.opacity = ''; if (sub) goSub(next, dx < 0 ? 1 : -1); else goTab(next, dx < 0 ? 1 : -1); }, 160);
       } else {
-        mn.style.transform = ''; mn.style.opacity = '';
-        setTimeout(function () { mn.style.transition = ''; }, 220);
+        t.style.transform = ''; t.style.opacity = '';
+        setTimeout(function () { t.style.transition = ''; }, 220);
       }
     }
     el.addEventListener('touchend', release, { passive: true });
@@ -606,7 +642,7 @@
     h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
-    h += { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]();
+    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div>';
     return h;
   }
   function absentBlock(mid, mt, att, canAbs, c, dis) {
@@ -646,9 +682,15 @@
       aq.onkeydown = function (ev) { if (ev.key === 'Enter') { var f = $('[data-absadd]:not([disabled])', ar); if (f) { ev.preventDefault(); f.click(); } } }; }
     $$('[data-absdel]').forEach(function (b) { b.onclick = function () { mt.absentIds = (mt.absentIds || []).filter(function (x) { return x !== b.dataset.absdel; }); save(); render(); }; });
     var ei = $('#enrolledInput'); if (ei) ei.onchange = function () { mt.memberTotal = Math.max(0, parseInt(ei.value, 10) || 0); mt.memberFixed = 'manual'; save(); render(); };
-    $$('[data-sub]').forEach(function (b) { b.onclick = function () { data.sub = b.dataset.sub; save(); render(); }; });
+    $$('[data-sub]').forEach(function (b) { b.onclick = function () { var vs = visibleSubs(); goSub(b.dataset.sub, vs.indexOf(b.dataset.sub) - vs.indexOf(data.sub)); }; });
     var on = $('.subtabs [aria-selected="true"]'), ink = $('#subInk');
-    if (on && ink) { ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
+    if (on && ink) {
+      // 前に選んでいた位置から、新しい位置へすべらせる
+      if (subInkFrom) { ink.style.transition = 'none'; ink.style.width = subInkFrom.w + 'px'; ink.style.transform = 'translateX(' + subInkFrom.x + 'px)'; void ink.offsetWidth; ink.style.transition = ''; }
+      ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+    }
+    subInkFrom = null;
+    bindSubBarDrag();
     (BIND[data.sub] || function () { })();
   };
 

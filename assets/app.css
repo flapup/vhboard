@@ -76,8 +76,8 @@ mark { background: #FCE3C8; color: inherit; padding: 0 3px; border-radius: 3px; 
 .tab-ink { position: absolute; left: 0; top: 0; z-index: 0; background: #373530; border-radius: 12px; transition: transform .3s cubic-bezier(.3,.7,.3,1), width .3s ease; }
 @keyframes slideL { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes slideR { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
-#main.slide-l { animation: slideL .3s cubic-bezier(.3,.7,.3,1); }
-#main.slide-r { animation: slideR .3s cubic-bezier(.3,.7,.3,1); }
+#main.slide-l, #subBody.slide-l { animation: slideL .3s cubic-bezier(.3,.7,.3,1); }
+#main.slide-r, #subBody.slide-r { animation: slideR .3s cubic-bezier(.3,.7,.3,1); }
 @media (prefers-reduced-motion: reduce) { .tab-ink { transition: none; } }
 @media (max-width: 1023px) {
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
@@ -494,3 +494,7 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .tally-note { margin: 8px 0 0; font-size: 12px; color: var(--sub); line-height: 1.8; }
 .tally-note input.mini { width: 4em; font-size: 13px; padding: 1px 4px; margin: 0 2px; }
 @media (max-width: 600px) { .tally-formula { margin-left: 0; width: 100%; } }
+
+.subtabs { touch-action: none; user-select: none; -webkit-user-select: none; }
+.subtabs button.hover { color: #fff; }
+.subtabs:has(button.hover) button[aria-selected="true"]:not(.hover) { color: var(--sub); }
