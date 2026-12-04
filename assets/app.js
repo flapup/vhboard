@@ -606,7 +606,7 @@
     }).join('');
     return '<div class="abs-box"><div class="abs-head">' + ic('user') + '<b>欠席者</b><span class="note" style="margin:0">' + all.length + '名</span></div>' +
       '<div class="abs-chips">' + (chips || '<span class="note" style="margin:0">まだ登録されていません</span>') + '</div>' +
-      (canAbs ? '<div class="abs-search"><input type="search" class="inp" id="absQ" placeholder="名前・ふりがな・カテゴリー・班で探して追加" autocomplete="off"><div class="abs-results" id="absResults"></div></div>'
+      (canAbs ? '<div class="abs-search"><label class="abs-guide" for="absQ">下のボックスに欠席する人の名前を入れて、出てきた候補を押すと欠席者に登録されます（ふりがな・カテゴリー・班でも探せます）。</label><input type="search" class="inp" id="absQ" placeholder="例：やまもと、山本" autocomplete="off"><div class="abs-results" id="absResults"></div></div>'
         : '<p class="note" style="margin:8px 0 0">欠席者を登録できるのは、管理者・ビジホスのリーダー・三役・オープンネットワーカーです。</p>') +
       '<div class="abs-extra"><span>名前のわからない欠席</span><div class="stepper"><button type="button" data-abx="-1" aria-label="1人減らす"' + dis + '>−</button>' +
       '<input type="number" id="abxInput" min="0" value="' + c.absentExtra + '"' + dis + ' aria-label="名前のわからない欠席の人数"><button type="button" data-abx="1" aria-label="1人増やす"' + dis + '>＋</button></div><small>「あと1人休み」とだけ聞いたときに使います</small></div>' +
