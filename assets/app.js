@@ -367,12 +367,13 @@
   /* 定例会のページ：中のメニュー（参加者・担当決め・読み上げ・グリーター）も左右で切り替える */
   var subInkFrom = null;
   function onMeetingPage() { return data.tab === 'meetings' && data.openMeeting && meeting(); }
-  function goSub(sub, dir) {
+  function goSub(sub, dir, opt) {
+    opt = opt || {};
     if (sub === data.sub) return;
-    var on = $('.subtabs [aria-selected="true"]'); subInkFrom = on ? { x: on.offsetLeft, w: on.offsetWidth } : null;
+    var on = $('.subtabs [aria-selected="true"]'); subInkFrom = opt.inkFrom || (on ? { x: on.offsetLeft, w: on.offsetWidth } : null);
     data.sub = sub; save(); render();
     var sb = $('#subBody');
-    if (dir && sb && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sb.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); setTimeout(function () { sb.classList.remove('slide-l', 'slide-r'); }, 320); }
+    if (dir && sb && !opt.still && !matchMedia('(prefers-reduced-motion: reduce)').matches) { sb.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); setTimeout(function () { sb.classList.remove('slide-l', 'slide-r'); }, 320); }
     var bar = $('.subtabs'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function bindSubBarDrag() {
@@ -384,16 +385,21 @@
       if (!on) return; var x = ev.touches[0].clientX; if (Math.abs(x - bx) > 8) moved = true; if (!moved) return;
       if (ev.cancelable) ev.preventDefault();
       var b = btnAt(x); if (!b) return;
-      ink.style.width = b.offsetWidth + 'px'; ink.style.transform = 'translateX(' + b.offsetLeft + 'px)';
+      // 指の位置に、すぐついてくる（遅れて追いかけない）
+      var br = bar.getBoundingClientRect(), w = b.offsetWidth, left = Math.max(4, Math.min(bar.clientWidth - w - 4, x - br.left - w / 2));
+      ink.style.transition = 'none'; ink.style.width = w + 'px'; ink.style.transform = 'translateX(' + left + 'px)';
       $$('.subtabs button').forEach(function (o) { o.classList.toggle('hover', o === b); });
     }, { passive: false });
     bar.addEventListener('touchend', function (ev) {
       if (!on) return; on = false;
       $$('.subtabs button').forEach(function (o) { o.classList.remove('hover'); });
       if (!moved) return; ev.preventDefault();
-      var b = btnAt(ev.changedTouches[0].clientX), vs = visibleSubs();
-      if (!b || b.dataset.sub === data.sub) { var cur = $('.subtabs [aria-selected="true"]'); ink.style.width = cur.offsetWidth + 'px'; ink.style.transform = 'translateX(' + cur.offsetLeft + 'px)'; return; }
-      goSub(b.dataset.sub, vs.indexOf(b.dataset.sub) - vs.indexOf(data.sub));
+      var b = btnAt(ev.changedTouches[0].clientX) || $('.subtabs [aria-selected="true"]'), vs = visibleSubs();
+      // 離したところから、いちばん近い項目にすっと収まる（前の位置には戻らない）
+      var m = /translateX\(([-\d.]+)px\)/.exec(ink.style.transform), from = { x: m ? +m[1] : b.offsetLeft, w: ink.offsetWidth };
+      ink.style.transition = '';
+      if (b.dataset.sub === data.sub) { ink.style.width = b.offsetWidth + 'px'; ink.style.transform = 'translateX(' + b.offsetLeft + 'px)'; return; }
+      goSub(b.dataset.sub, vs.indexOf(b.dataset.sub) - vs.indexOf(data.sub), { inkFrom: from, still: true });
     }, { passive: false });
   }
   function bindSwipe() {
@@ -424,8 +430,8 @@
       if (ev.cancelable) ev.preventDefault();
       var edge = !neighbor(dx < 0 ? 1 : -1);
       tgt.style.transition = 'none';
-      tgt.style.transform = 'translateX(' + (edge ? dx * 0.2 : dx * 0.6) + 'px)';
-      tgt.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
+      tgt.style.transform = 'translateX(' + (edge ? dx * 0.2 : dx) + 'px)';
+      tgt.style.opacity = String(1 - Math.min(0.6, Math.abs(dx) / 500));
     }, { passive: false });
     function release(ev) {
       if (!ok) return; ok = false;
@@ -436,8 +442,10 @@
       var t = tgt;
       t.style.transition = 'transform .2s ease, opacity .2s ease';
       if (next && (Math.abs(dx) > innerWidth * 0.22 || fast)) {
-        t.style.transform = 'translateX(' + (dx < 0 ? -innerWidth * 0.5 : innerWidth * 0.5) + 'px)'; t.style.opacity = '0';
-        setTimeout(function () { t.style.transition = 'none'; t.style.transform = ''; t.style.opacity = ''; if (sub) goSub(next, dx < 0 ? 1 : -1); else goTab(next, dx < 0 ? 1 : -1); }, 160);
+        // 離したら、その場で次の画面に入れ替える（戻る動きを入れない）
+        t.style.transition = 'none'; t.style.transform = ''; t.style.opacity = '';
+        if (sub) goSub(next, dx < 0 ? 1 : -1, { still: true }); else goTab(next, 0);
+        var nt = sub ? $('#subBody') : mn; if (nt) { nt.classList.add('pop-in'); setTimeout(function () { nt.classList.remove('pop-in'); }, 200); }
       } else {
         t.style.transform = ''; t.style.opacity = '';
         setTimeout(function () { t.style.transition = ''; }, 220);
@@ -456,7 +464,8 @@
       if (!barMoved) return;
       if (ev.cancelable) ev.preventDefault();
       var b = btnAt(x); if (!b) return;
-      ink.style.transform = 'translate(' + b.offsetLeft + 'px,' + b.offsetTop + 'px)';
+      var br = bar.getBoundingClientRect(), w = b.offsetWidth, left = Math.max(4, Math.min(bar.clientWidth - w - 4, x - br.left - w / 2));
+      ink.style.transition = 'none'; ink.style.transform = 'translate(' + left + 'px,' + b.offsetTop + 'px)';
       $$('#tabs button').forEach(function (o) { o.classList.toggle('hover', o === b); });
     }, { passive: false });
     bar.addEventListener('touchend', function (ev) {
@@ -465,8 +474,9 @@
       if (!barMoved) return; // ふつうに押したときは、ボタンのクリックで切り替わる
       ev.preventDefault();
       var b = btnAt(ev.changedTouches[0].clientX);
+      ink.style.transition = '';
       if (!b || b.dataset.tab === data.tab) { moveInk(); return; }
-      var vt = visibleTabs(); goTab(b.dataset.tab, vt.indexOf(b.dataset.tab) - vt.indexOf(data.tab));
+      goTab(b.dataset.tab, 0); // 画面はその場で切り替える（横に流さない）
     }, { passive: false });
   }
 

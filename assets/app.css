@@ -498,3 +498,6 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .subtabs { touch-action: none; user-select: none; -webkit-user-select: none; }
 .subtabs button.hover { color: #fff; }
 .subtabs:has(button.hover) button[aria-selected="true"]:not(.hover) { color: var(--sub); }
+
+@keyframes popIn { from { opacity: .4; } to { opacity: 1; } }
+.pop-in { animation: popIn .18s ease-out; }
