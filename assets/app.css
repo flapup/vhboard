@@ -533,3 +533,8 @@ body.no-scroll { overflow: hidden; }
 .sheet.full .sheet-head { padding-top: env(safe-area-inset-top); }
 
 .tag.t-dark { background: #373530; color: #fff; }
+
+/* 定例会のポップアップ：中の地を薄いグレーにして、白いカードと見分けやすくする */
+.mt-sheet { background: #F1F1EF; }
+.mt-sheet .sheet-head { background: var(--bg); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.mt-sheet.full .sheet-head { border-radius: 0; }
