@@ -69,6 +69,8 @@
     door: '<path d="M5 21V4a1 1 0 0 1 1-1h9v18"/><path d="M15 5h3a1 1 0 0 1 1 1v15M3 21h18M12 12h.01"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    back: '<path d="m15 6-6 6 6 6"/>',
     lockfix: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="m9.5 16 2 2 3.5-3.5"/>'
   };
   function ic(name) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'; }
@@ -294,7 +296,8 @@
       b.classList.toggle('on', b.dataset.tab === data.tab);
       if (b.dataset.tab === data.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    $('#pageTitle').textContent = PAGE_TITLE[data.tab] || '';
+    var sd = data.tab === 'settings' && settingDef(data.settingsPage);
+    $('#pageTitle').textContent = sd ? '設定｜' + sd.label : (PAGE_TITLE[data.tab] || '');
     moveInk();
   }
   function moveInk() {
@@ -967,36 +970,90 @@
     var r = $('#resetDemo'); if (r) r.onclick = function () { busy(r, '戻しています…', 500, function () { data = fresh(); importState = null; save(); render(); toast('デモデータに戻しました'); }); };
   };
 
-  /* ---------- 設定 ---------- */
+  /* ---------- 設定（機能ごとに選んで中に入る） ---------- */
+  var SETTINGS = [
+    { key: 'vis', icon: 'lock', label: '見られる範囲', desc: '電話番号や家族構成などを、どの役に見せるか' },
+    { key: 'notify', icon: 'bell', label: '変更の知らせ先', desc: '前日夜・当日朝に変わったところを誰に知らせるか' },
+    { key: 'tpl', icon: 'mic', label: '読み上げのひな型', desc: 'オープンネットワーカーが読む決まった文章' },
+    { key: 'sched', icon: 'door', label: 'グリーターのスケジュール', desc: 'グリーター資料の上に出す当日の流れ' },
+    { key: 'members', icon: 'users', label: 'メンバー', desc: '在籍数とメンバーDBとのつなぎ' },
+    { key: 'refresh', icon: 'refresh', label: '取り直しの時刻', desc: 'サイボウズ・公式LINEから取り直す時刻' }
+  ];
+  function settingDef(k) { return SETTINGS.find(function (x) { return x.key === k; }); }
+  function settingBody(k) {
+    var ed = isEditor(), dis = ed ? '' : ' disabled';
+    if (k === 'vis') {
+      var rows = VIS_ITEMS.map(function (it) {
+        return '<tr><td>' + it.label + '</td>' + ROLES.map(function (r) {
+          return '<td><input type="checkbox" data-vis="' + it.key + '|' + r + '"' + ((data.settings.visibility[it.key] || {})[r] ? ' checked' : '') + dis + ' aria-label="' + it.label + '：' + r + '"></td>';
+        }).join('') + '</tr>';
+      }).join('');
+      return '<p class="note">名前・ふりがな・カテゴリー・紹介者・担当はみんなが見られます。下の項目は、チェックした役だけに出します。役はメンバーDBの「役職」から自動で決まります。</p><div class="table-scroll"><table class="matrix"><thead><tr><th>項目</th>' +
+        ROLES.map(function (r) { return '<th>' + r + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    if (k === 'notify') {
+      return '<p class="note">前日夜や当日朝に変わったところを、画面の上にお知らせします（メールやLINEはあとで検討）。管理者・リーダー・三役にはいつも出ます。</p>' +
+        ROLES.map(function (r) { return '<label class="chk" style="margin:0 14px 8px 0"><input type="checkbox" data-notify="' + r + '"' + (data.settings.notify.roles.indexOf(r) >= 0 ? ' checked' : '') + dis + '>' + r + '</label>'; }).join('');
+    }
+    if (k === 'tpl') {
+      var T = data.settings.templates;
+      var tpl = [['open', 'あいさつ（{チャプター}はチャプター名に置きかえ）'], ['visitorsEnd', 'ビジター紹介のしめ'], ['guestIntro', 'ゲスト紹介の始まり'], ['guestEnd', 'ゲスト紹介のしめ'], ['countLead', '人数の前'], ['countEnd', '人数のあと'], ['presenIntro', '15秒プレゼンの説明'], ['noVoice', '声が届かないとき'], ['presenEnd', '15秒プレゼンのしめ']];
+      return '<p class="note">名前・ふりがな・人数は自動で差し込みます。ここで直した文章は、すぐ読み上げ資料に反映されます。</p><div class="form">' +
+        tpl.map(function (x) { return '<div class="field"><label>' + x[1] + '</label><textarea data-tpl="' + x[0] + '" rows="3"' + dis + '>' + esc(T[x[0]]) + '</textarea></div>'; }).join('') + '</div>';
+    }
+    if (k === 'sched') {
+      return '<p class="note">時刻（6:10 など）から始まる行は青、※は赤で表示します。</p><div class="field"><textarea data-sched rows="9" class="inp"' + dis + '>' + esc(data.settings.schedule) + '</textarea></div>';
+    }
+    if (k === 'members') {
+      return '<div class="field"><label>在籍メンバー数</label><input type="number" id="memberTotal" class="inp" style="max-width:200px" value="' + data.memberTotal + '"' + dis + '><p class="note">本番ではメンバーDBの在籍中の人数を数えます。</p></div>' +
+        '<div class="field"><span class="lbl">メンバーDBとのつなぎ</span><div class="detail-text">本番では、メンバーDBの項目を読み取り、足りない項目（役職・ログイン用メールなど）を一覧で見せて、確認してから足します。既存の項目やデータは変えません。</div></div>';
+    }
+    if (k === 'refresh') {
+      return '<div class="field"><span class="lbl">取り直しの時刻</span><div class="detail-text">前日 火曜 16:00／当日 水曜 4:30</div><p class="note">本番ではGASの時間トリガーで動きます。入口がサイボウズから公式LINEに変わっても、時刻はそのまま使えます。</p></div>';
+    }
+    return '';
+  }
   function renderSettings() {
     var ed = isEditor();
-    var dis = ed ? '' : ' disabled';
-    var h = ed ? '' : '<div class="hidden-info" style="margin-bottom:14px">' + ic('lock') + '設定を変えられるのは、管理者・ビジホスのリーダー・三役です。今は見るだけです。</div>';
-    var rows = VIS_ITEMS.map(function (it) {
-      return '<tr><td>' + it.label + '</td>' + ROLES.map(function (r) {
-        return '<td><input type="checkbox" data-vis="' + it.key + '|' + r + '"' + ((data.settings.visibility[it.key] || {})[r] ? ' checked' : '') + dis + ' aria-label="' + it.label + '：' + r + '"></td>';
-      }).join('') + '</tr>';
-    }).join('');
-    h += panel('vis', '見られる範囲（役ごと）', null, '<p class="note">名前・ふりがな・カテゴリー・紹介者・担当はみんなが見られます。下の項目は、チェックした役だけに出します。役はメンバーDBの「役職」から自動で決まります。</p><div class="table-scroll"><table class="matrix"><thead><tr><th>項目</th>' +
-      ROLES.map(function (r) { return '<th>' + r + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>');
-    h += panel('notify', '変更の知らせ先', null, '<p class="note">前日夜や当日朝に変わったところを、画面の上にお知らせします（メールやLINEはあとで検討）。管理者・リーダー・三役にはいつも出ます。</p>' +
-      ROLES.map(function (r) { return '<label class="chk" style="margin-right:14px"><input type="checkbox" data-notify="' + r + '"' + (data.settings.notify.roles.indexOf(r) >= 0 ? ' checked' : '') + dis + '>' + r + '</label>'; }).join(''));
-    var T = data.settings.templates;
-    var tpl = [['open', 'あいさつ（{チャプター}はチャプター名に置きかえ）'], ['visitorsEnd', 'ビジター紹介のしめ'], ['guestIntro', 'ゲスト紹介の始まり'], ['guestEnd', 'ゲスト紹介のしめ'], ['countLead', '人数の前'], ['countEnd', '人数のあと'], ['presenIntro', '15秒プレゼンの説明'], ['noVoice', '声が届かないとき'], ['presenEnd', '15秒プレゼンのしめ']];
-    h += panel('tpl', '読み上げのひな型', null, '<div class="form">' + tpl.map(function (x) { return '<div class="field"><label>' + x[1] + '</label><textarea data-tpl="' + x[0] + '" rows="3"' + dis + '>' + esc(T[x[0]]) + '</textarea></div>'; }).join('') + '</div>');
-    h += panel('sched', 'グリーターのスケジュール', null, '<div class="field"><textarea data-sched rows="8" class="inp"' + dis + '>' + esc(data.settings.schedule) + '</textarea></div>');
-    h += panel('basic', 'そのほか', null, '<div class="two"><div class="field"><label>在籍メンバー数</label><input type="number" id="memberTotal" class="inp" value="' + data.memberTotal + '"' + dis + '><p class="note">本番ではメンバーDBの在籍中の人数を数えます。</p></div>' +
-      '<div class="field"><span class="lbl">取り直しの時刻</span><div class="detail-text">前日 火曜 16:00／当日 水曜 4:30</div></div></div>' +
-      '<div class="field"><span class="lbl">メンバーDBとのつなぎ</span><div class="detail-text">本番では、メンバーDBの項目を読み取り、足りない項目（役職・ログイン用メールなど）を一覧で見せて、確認してから足します。既存の項目やデータは変えません。</div></div>');
-    return h;
+    var lockMsg = ed ? '' : '<div class="hidden-info" style="margin-bottom:14px">' + ic('lock') + '設定を変えられるのは、管理者・ビジホスのリーダー・三役です。今は見るだけです。</div>';
+    var def = settingDef(data.settingsPage);
+    if (!def) {
+      return lockMsg + '<div class="set-list">' + SETTINGS.map(function (x) {
+        return '<button class="set-item" type="button" data-set="' + x.key + '">' + ic(x.icon) + '<span><b>' + x.label + '</b><small>' + x.desc + '</small></span>' + ic('chev') + '</button>';
+      }).join('') + '</div>';
+    }
+    return '<nav class="crumb"><button class="back" type="button" id="setBack">' + ic('back') + '設定</button><span class="crumb-sep">/</span><span>' + def.label + '</span></nav>' +
+      lockMsg + '<section class="panel"><div class="panel-head"><h3>' + ic(def.icon) + def.label + '</h3></div><div class="panel-body">' + settingBody(def.key) + '</div></section>';
   }
   BIND.settings = function () {
+    $$('[data-set]').forEach(function (b) { b.onclick = function () { data.settingsPage = b.dataset.set; save(); render(); window.scrollTo(0, 0); }; });
+    var bk = $('#setBack'); if (bk) bk.onclick = function () { data.settingsPage = ''; save(); render(); };
     $$('[data-vis]').forEach(function (c) { c.onchange = function () { var p = c.dataset.vis.split('|'); data.settings.visibility[p[0]] = data.settings.visibility[p[0]] || {}; data.settings.visibility[p[0]][p[1]] = c.checked ? 1 : 0; save(); renderTop(); }; });
     $$('[data-notify]').forEach(function (c) { c.onchange = function () { var r = c.dataset.notify, a = data.settings.notify.roles, i = a.indexOf(r); if (c.checked && i < 0) a.push(r); if (!c.checked && i >= 0) a.splice(i, 1); save(); }; });
     $$('[data-tpl]').forEach(function (t) { t.oninput = function () { data.settings.templates[t.dataset.tpl] = t.value; save(); }; });
     var s = $('[data-sched]'); if (s) s.oninput = function () { data.settings.schedule = s.value; save(); };
     var mt = $('#memberTotal'); if (mt) mt.oninput = function () { data.memberTotal = parseInt(mt.value, 10) || 0; save(); };
   };
+
+  /* PCのサイドバー：設定を押すと、上に機能の一覧を出す */
+  function openSetMenu(btn) {
+    var m = $('#setMenu');
+    if (!m.hidden) { m.hidden = true; return; }
+    m.innerHTML = '<div class="set-menu-label">設定</div>' + SETTINGS.map(function (x) {
+      return '<button type="button" data-setm="' + x.key + '"' + (data.tab === 'settings' && data.settingsPage === x.key ? ' class="on"' : '') + '>' + ic(x.icon) + x.label + '</button>';
+    }).join('');
+    m.hidden = false;
+    var r = btn.getBoundingClientRect();
+    m.style.left = r.left + 'px';
+    m.style.top = Math.max(64, r.top - m.offsetHeight - 8) + 'px';
+    $$('[data-setm]', m).forEach(function (b) { b.onclick = function () { m.hidden = true; data.tab = 'settings'; data.settingsPage = b.dataset.setm; save(); render(); window.scrollTo(0, 0); }; });
+    setTimeout(function () {
+      document.addEventListener('pointerdown', function close(ev) {
+        if (m.contains(ev.target) || btn.contains(ev.target)) { document.addEventListener('pointerdown', close, { once: true }); return; }
+        m.hidden = true;
+      }, { once: true });
+    }, 0);
+  }
 
   /* ---------- 起動 ---------- */
   function init() {
@@ -1005,7 +1062,14 @@
     $('.topbar').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget || ev.target.classList.contains('top-controls')) location.reload(); }); // ヘッダーの何もないところで読み直す
     $('#meetingSelect').onchange = function (ev) { data.currentMeetingId = ev.target.value; save(); render(); };
     $('#roleSelect').onchange = function (ev) { data.role = ev.target.value; save(); render(); toast('「' + data.role + '」として見ています'); };
-    $$('#tabs button, .side-item').forEach(function (b) { b.onclick = function () { data.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0); }; });
+    $$('#tabs button, .side-item').forEach(function (b) {
+      b.onclick = function () {
+        if (b.classList.contains('side-item') && b.dataset.tab === 'settings') { openSetMenu(b); return; }
+        if (b.dataset.tab === 'settings') data.settingsPage = '';
+        data.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0);
+      };
+    });
+    addEventListener('keydown', function (ev) { if (ev.key === 'Escape') $('#setMenu').hidden = true; });
     $$('[data-ic]').forEach(function (el) { el.outerHTML = ic(el.dataset.ic); });
     addEventListener('resize', moveInk);
     bindSheet();
