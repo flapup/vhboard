@@ -840,18 +840,35 @@
     var sched = esc(data.settings.schedule).split('\n').map(function (l) {
       return l.replace(/^(\d{1,2}:\d{2}〜?)/, '<span class="time">$1</span>').replace(/(※)/g, '<span class="alert">$1</span>');
     }).join('\n');
+    function zoomBtn(text, cls, marked) {
+      return '<button type="button" class="zbtn ' + cls + '" data-copy="' + esc(text) + '" title="押すとコピー">' +
+        '<span class="ztext">' + (marked ? '<mark>' + esc(text) + '</mark>' : esc(text)) + '</span><span class="zicon">' + ic('copy') + '</span></button>';
+    }
     function card(e) {
       var host = member(e.host);
-      return '<div class="g-card' + (e.cancel ? ' cancel' : '') + '"><div class="zoom">' + (e.cancel ? 'キャンセル ' : '') + (d[e.id] ? '<mark>' + esc(zoomName(e)) + '</mark>' : esc(zoomName(e))) +
-        '<button class="btn small" data-copy="' + esc(zoomName(e)) + '" type="button" aria-label="コピー">' + ic('copy') + '</button></div>' +
+      return '<div class="g-card' + (e.cancel ? ' cancel' : '') + '">' + (e.cancel ? '<span class="tag t-cancel">キャンセル</span>' : '') +
+        zoomBtn(zoomName(e), 'zmain', !!d[e.id]) +
         '<dl><dt>紹介者</dt><dd>' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) + '（代理元）' : (e.sponsor || '―')) + '</dd>' +
-        '<dt>担当者</dt><dd>' + esc(host ? host.name : (e.hostName || '未定')) + (host ? '<div class="vhzoom">' + esc(hostZoom(e)) + '</div>' : '') + '</dd>' +
-        '<dt>グリーター</dt><dd>' + esc(memberName(e.greeter) || '未定') + '</dd></dl></div>';
+        '<dt>担当VH</dt><dd>' + esc(host ? host.name : (e.hostName || '未定')) + '</dd></dl>' +
+        (host ? zoomBtn(hostZoom(e), 'zsub', false) : '') + '</div>';
     }
+    // グリーターごとにまとめる（メンバーDBの並び順、未定は最後）
+    var groups = [], byG = {};
+    live.forEach(function (e) { var k = e.greeter || ''; if (!byG[k]) { byG[k] = []; groups.push(k); } byG[k].push(e); });
+    groups.sort(function (a, b) {
+      if (!a) return 1; if (!b) return -1;
+      return data.members.findIndex(function (m) { return m.id === a; }) - data.members.findIndex(function (m) { return m.id === b; });
+    });
     var h = noticeHtml(mid);
     h += '<div class="schedule">' + sched + '</div>';
-    h += panel('greeter', fmtDate(mt.date) + ' ビジター・ゲスト', live.length + '名', '<div class="g-grid">' + live.map(card).join('') + '</div>' +
-      (cancels.length ? '<div class="section-label">キャンセル（' + cancels.length + '名）</div><div class="g-grid">' + cancels.map(card).join('') + '</div>' : ''));
+    h += '<p class="note">Zoomの表示名は、押すとそのままコピーできます。名前変更のときに貼りつけてください。</p>';
+    groups.forEach(function (k) {
+      var gm = member(k);
+      h += panel('greeter-' + (k || 'none'), ic('user') + (gm ? esc(gm.name) + 'さんの担当' : 'グリーター未定'), byG[k].length + '名',
+        '<div class="g-grid">' + byG[k].map(card).join('') + '</div>');
+    });
+    if (!live.length) h += '<div class="empty">この回のビジター・ゲストはいません。</div>';
+    if (cancels.length) h += panel('greeter-cancel', 'キャンセル', cancels.length + '名', '<div class="g-grid">' + cancels.map(card).join('') + '</div>');
     var rules = [['ビジター', 'V＋ビジター番号/班番号/名前/カテゴリー'], ['ビジターホスト', 'メンバー番号/VH＋担当ビジター番号/班番号/名前/カテゴリー'], ['代理', '代理人/班番号/名前/カテゴリー'],
       ['代理担当VH', 'メンバー番号/D＋代理メンバー番号/班番号/名前/カテゴリー'], ['DNA', 'GD＋数字/名前/カテゴリー'], ['他チャプターメンバー', 'GE＋数字/チャプター名/名前/カテゴリー（部屋ごとに同じ番号）'],
       ['立上げ準備グループ', 'GL＋数字/グループ名/名前'], ['社員・家族・他', 'GS＋数字/班番号/名前/カテゴリー'], ['元メンバー・ゲスト（3回以上）', 'GV＋数字/班番号/名前/カテゴリー']];
@@ -861,7 +878,14 @@
   BIND.greeter = function () {
     var ack = $('#ackChanges'); if (ack) ack.onclick = ackChanges;
     $$('[data-copy]').forEach(function (b) {
-      b.onclick = function () { var t = b.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('コピーしました：' + t); }, function () { toast('コピーできませんでした'); }); };
+      b.onclick = function () {
+        var t = b.dataset.copy;
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+          $$('.zbtn.copied').forEach(function (x) { x.classList.remove('copied'); });
+          b.classList.add('copied'); clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('copied'); }, 1600);
+          toast('コピーしました：' + t);
+        }, function () { toast('コピーできませんでした'); });
+      };
     });
   };
 

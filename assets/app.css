@@ -375,3 +375,16 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
   .subtabs button svg.ic { display: none; }
   .mt-sum-head h2 { font-size: 18px; }
 }
+
+/* グリーター：Zoomの表示名は押すとコピー */
+.zbtn { display: flex; align-items: flex-start; gap: 8px; width: 100%; border: 1px solid var(--line); background: var(--bg2); border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.zbtn:hover { background: var(--key-soft); border-color: #F3C99B; }
+.zbtn .ztext { flex: 1; min-width: 0; word-break: break-all; }
+.zbtn .zicon { color: var(--sub); flex: none; }
+.zbtn.zmain { font-weight: 700; font-size: 15px; margin: 4px 0 8px; }
+.zbtn.zsub { font-size: 12px; color: var(--sub); padding: 6px 10px; margin-top: 6px; background: var(--bg); }
+.zbtn.copied { background: var(--green-bg); border-color: #9BCFC6; }
+.zbtn.copied .zicon { color: var(--green); }
+.zbtn.copied .zicon svg { display: none; }
+.zbtn.copied .zicon::after { content: "コピー済み"; font-size: 12px; font-weight: 700; color: var(--green); }
+.g-card dl { grid-template-columns: 4em 1fr; }
