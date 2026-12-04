@@ -287,10 +287,11 @@
     var mt = meeting(mid) || {};
     // 欠席の人数は定例会ごとに登録する。未登録なら久保田さんの仕組みから受け取った人数を使う
     // 欠席は名簿から登録した人と、久保田さんの仕組みから受け取った人を合わせて数える
-    var absent = absentIds(mid).length;
+    var absentNamed = absentIds(mid).length, absentExtra = +(mt.absentExtra || 0);
+    var absent = absentNamed + absentExtra;
     var enrolled = (mt.memberTotal !== undefined && mt.memberTotal !== null && mt.memberTotal !== '') ? +mt.memberTotal : data.memberTotal;
     var mem = enrolled - absent - d; // 代理を出したメンバーは、代理の人数と同じ
-    return { visitor: v, guest: g, dairi: d, member: mem, absent: absent, enrolled: enrolled, absentFromLink: att.absent.length, total: mem + v + g + d };
+    return { visitor: v, guest: g, dairi: d, member: mem, absent: absent, enrolled: enrolled, absentFromLink: att.absent.length, absentNamed: absentNamed, absentExtra: absentExtra, total: mem + v + g + d };
   }
 
   /* ---------- 画面の土台 ---------- */
@@ -303,7 +304,6 @@
   function openMeetingPage(mid, sub) {
     if (mid) data.currentMeetingId = mid;
     data.tab = 'meetings'; data.openMeeting = true; data.sub = sub || 'list';
-    scriptView = { mid: '', vid: '' };
   }
   function visibleTabs() {
     return TABS.filter(function (t) {
@@ -418,7 +418,7 @@
         var vnames = entriesOf(m.id).filter(function (e) { return !e.cancel && e.type === 'ビジター'; }).sort(numSort).map(function (e) { return e.name; });
         rows += '<div class="mt-row' + (m.id === data.currentMeetingId ? ' current' : '') + '" data-mt="' + m.id + '">' +
           '<div class="mt-top" data-open="' + m.id + '"><span class="date">' + fmtDate(m.date) + '</span><span class="note" style="margin:0">' + (m.no ? '第' + m.no + '回' : '回数未設定') + '</span>' +
-          (m.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '') + (versions(m.id).length ? '<span class="tag t-cancel">原稿 ' + versions(m.id).length + '版</span>' : '') +
+          (m.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '') + (sheetOf(m.id) ? '<span class="tag t-cancel">原稿あり</span>' : '') +
           '<span class="nums"><span class="tag t-visitor">ビジター ' + c.visitor + '</span><span class="tag t-guest">ゲスト ' + c.guest + '</span>' + (c.dairi ? '<span class="tag t-dairi">代理 ' + c.dairi + '</span>' : '') +
           '<span class="tag t-cancel">欠席 ' + c.absent + '</span><span class="tag t-cancel">総勢 ' + c.total + '</span>' + (sa && canSee('after') ? '<span class="tag t-new">SA・A ' + sa + '</span>' : '') + '</span>' + ic('chev') + '</div>' +
           (q ? '<div class="mt-list">' + list.map(function (e) {
@@ -466,22 +466,22 @@
     h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2><span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>' +
       '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-ok">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
-      (versions(mid).length ? '<span class="tag t-cancel">原稿 ' + versions(mid).length + '版</span>' : '') + '</div>' +
+      (sheetOf(mid) ? '<span class="tag t-cancel">原稿あり</span>' : '') + '</div>' +
       '<div class="sum-grid">' +
       '<div class="sum"><span>ビジター</span><b>' + c.visitor + '</b></div>' +
       '<div class="sum"><span>ゲスト</span><b>' + c.guest + '</b></div>' +
       '<div class="sum"><span>代理</span><b>' + c.dairi + '</b></div>' +
-      '<div class="sum edit"><span>欠席</span><b>' + c.absent + '</b><small>下で名前を登録</small></div>' +
+      '<div class="sum edit"><span>欠席</span><b>' + c.absent + '</b><small>名前 ' + c.absentNamed + '＋名前なし ' + c.absentExtra + '</small></div>' +
       '<div class="sum"><span>メンバー</span><b>' + c.member + '</b><small>在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数"> − 欠席 − 代理</small></div>' +
       '<div class="sum total"><span>総勢</span><b>' + c.total + '</b></div></div>' +
-      absentBlock(mid, mt, att, canAbs) + '</section>';
+      absentBlock(mid, mt, att, canAbs, c, dis) + '</section>';
     h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
     h += { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]();
     return h;
   }
-  function absentBlock(mid, mt, att, canAbs) {
+  function absentBlock(mid, mt, att, canAbs, c, dis) {
     var mine = mt.absentIds || [], all = absentIds(mid);
     var chips = all.map(function (id) {
       var link = att.absent.indexOf(id) >= 0;
@@ -492,6 +492,8 @@
       '<div class="abs-chips">' + (chips || '<span class="note" style="margin:0">まだ登録されていません</span>') + '</div>' +
       (canAbs ? '<div class="abs-search"><input type="search" class="inp" id="absQ" placeholder="名前・ふりがな・カテゴリー・班で探して追加" autocomplete="off"><div class="abs-results" id="absResults"></div></div>'
         : '<p class="note" style="margin:8px 0 0">欠席者を登録できるのは、管理者・ビジホスのリーダー・三役・オープンネットワーカーです。</p>') +
+      '<div class="abs-extra"><span>名前のわからない欠席</span><div class="stepper"><button type="button" data-abx="-1" aria-label="1人減らす"' + dis + '>−</button>' +
+      '<input type="number" id="abxInput" min="0" value="' + c.absentExtra + '"' + dis + ' aria-label="名前のわからない欠席の人数"><button type="button" data-abx="1" aria-label="1人増やす"' + dis + '>＋</button></div><small>「あと1人休み」とだけ聞いたときに使います</small></div>' +
       (all.length && mine.length !== all.length ? '<p class="note" style="margin:6px 0 0">「久保田さんの仕組み」の印がある人は、向こうで登録された欠席です。ここでは外せません。</p>' : '') + '</div>';
   }
   BIND.meetingPage = function () {
@@ -501,6 +503,9 @@
     $('#mtBack').onclick = function () { data.openMeeting = false; save(); render(); window.scrollTo(0, 0); };
     $('#mtPrev').onclick = function () { if (sorted[i - 1]) { openMeetingPage(sorted[i - 1].id, data.sub); save(); render(); } };
     $('#mtNext').onclick = function () { if (sorted[i + 1]) { openMeetingPage(sorted[i + 1].id, data.sub); save(); render(); } };
+    function setAbx(n) { mt.absentExtra = Math.max(0, n); save(); render(); }
+    $$('[data-abx]').forEach(function (b) { b.onclick = function () { setAbx((+mt.absentExtra || 0) + (+b.dataset.abx)); }; });
+    var bx = $('#abxInput'); if (bx) bx.onchange = function () { setAbx(parseInt(bx.value, 10) || 0); };
     var aq = $('#absQ'), ar = $('#absResults');
     function bindHits() {
       $$('[data-absadd]', ar).forEach(function (b) { b.onclick = function () {
@@ -513,7 +518,7 @@
       aq.onkeydown = function (ev) { if (ev.key === 'Enter') { var f = $('[data-absadd]:not([disabled])', ar); if (f) { ev.preventDefault(); f.click(); } } }; }
     $$('[data-absdel]').forEach(function (b) { b.onclick = function () { mt.absentIds = (mt.absentIds || []).filter(function (x) { return x !== b.dataset.absdel; }); save(); render(); }; });
     var ei = $('#enrolledInput'); ei.onchange = function () { mt.memberTotal = Math.max(0, parseInt(ei.value, 10) || 0); save(); render(); };
-    $$('[data-sub]').forEach(function (b) { b.onclick = function () { data.sub = b.dataset.sub; scriptView = { mid: '', vid: '' }; save(); render(); }; });
+    $$('[data-sub]').forEach(function (b) { b.onclick = function () { data.sub = b.dataset.sub; save(); render(); }; });
     var on = $('.subtabs [aria-selected="true"]'), ink = $('#subInk');
     if (on && ink) { ink.style.width = on.offsetWidth + 'px'; ink.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
     (BIND[data.sub] || function () { })();
@@ -652,7 +657,7 @@
       '<label class="chk"><input type="checkbox" name="typeOk"' + (v('typeOk') ? ' checked' : '') + '>確認済み</label></div></div></div>' +
       '<div class="two"><div class="field"><label>名前</label><input type="text" name="name" value="' + esc(v('name')) + '"></div>' +
       '<div class="field"><label>ふりがな</label><div class="inline"><input type="text" name="kana" value="' + esc(v('kana')) + '">' +
-      '<label class="chk"><input type="checkbox" name="kanaOk"' + (v('kanaOk') ? ' checked' : '') + '>確認済み</label></div></div></div>' +
+      '<label class="chk"><input type="checkbox" name="kanaOk"' + (v('kanaOk') ? ' checked' : '') + '>確認済み（サイボウズのふりがなは確認済みで入ります。怪しいときは外す）</label></div></div></div>' +
       '<div class="two"><div class="field"><label>カテゴリー</label><input type="text" name="category" value="' + esc(v('category')) + '"></div>' +
       '<div class="field"><label>班番号</label><input type="text" name="han" value="' + esc(v('han')) + '"></div></div>' +
       '<div class="two"><div class="field"><label>' + (v('type') === '代理' ? '代理元のメンバー' : '紹介者（スポンサー）') + '</label>' +
@@ -810,50 +815,42 @@
       return '';
     }).join('\n').trim();
   }
-  /* 読み上げ原稿は定例会ごとに版を残す（あとからひな型やデータが変わっても、その時の原稿が見られる） */
-  var scriptView = { mid: '', vid: '' };
+  /* 読み上げ原稿は定例会ごとに1枚ずつ残す。同じ回の中では最新で上書きし、ほかの回の原稿は変えない */
   function fmtStamp(iso) {
     var d = new Date(iso); if (isNaN(d)) return '';
     return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日月火水木金土'.charAt(d.getDay()) + '）' + d.getHours() + ':' + pad2(d.getMinutes());
   }
-  function versions(mid) { data.scripts = data.scripts || {}; return data.scripts[mid] || []; }
+  function versions(mid) { data.scripts = data.scripts || {}; var v = data.scripts[mid]; return v ? (Array.isArray(v) ? v.slice(-1) : [v]) : []; }
+  function sheetOf(mid) { return versions(mid)[0] || null; }
   function saveScript(mid, label, at) {
     data.scripts = data.scripts || {};
-    var list = data.scripts[mid] = data.scripts[mid] || [];
-    var v = { id: 'v' + Date.now() + Math.floor(Math.random() * 1000), label: label, at: at || new Date().toISOString(), by: data.role, blocks: buildScript(mid) };
-    list.push(v);
+    var v = { label: label, at: at || new Date().toISOString(), by: data.role, blocks: buildScript(mid) };
+    data.scripts[mid] = v; // その回の1枚を上書き
     return v;
   }
   function renderScript() {
     var mid = data.currentMeetingId, mt = meeting();
-    var vs = versions(mid);
-    var view = scriptView.mid === mid ? vs.find(function (v) { return v.id === scriptView.vid; }) : null;
-    var B = view ? view.blocks : buildScript(mid);
-    var att = data.attendance[mid] || { absent: [], dairi: [] };
-    var past = mt.date < todayIso();
-    var h = view ? '' : noticeHtml(mid);
-    if (view) {
-      h += '<div class="notice"><h4>' + ic('lock') + '保存した原稿を見ています：' + esc(view.label) + '（' + fmtStamp(view.at) + ' 保存）</h4>' +
-        '<p class="note" style="margin:0">この版は、あとでデータやひな型を直しても変わりません。</p><button class="btn small" id="backLive" type="button">' + ic('back') + '最新の原稿に戻る</button></div>';
-    } else if (past && vs.length) {
-      h += '<div class="hidden-info" style="margin-bottom:12px">' + ic('alert') + 'この回はもう終わっています。下は今のデータから作った原稿です。当日に読んだ原稿は「原稿の履歴」から開けます。</div>';
+    var sh = sheetOf(mid), past = mt.date < todayIso();
+    var frozen = past && sh; // 終わった回は、残した1枚を見せる
+    var B = frozen ? sh.blocks : buildScript(mid);
+    var h = frozen ? '' : noticeHtml(mid);
+    if (frozen) {
+      h += '<div class="notice"><h4>' + ic('lock') + 'この回の原稿（' + fmtStamp(sh.at) + ' 保存）</h4>' +
+        '<p class="note" style="margin:0">終わった回の原稿です。あとでデータやひな型を直しても、この1枚は変わりません。</p></div>';
     }
     h += '<div class="script-tools"><button class="btn small" id="copyScript" type="button">' + ic('copy') + '全文をコピー</button>' +
-      (view ? '' : '<button class="btn small primary" id="saveScript" type="button">' + ic('check') + 'この原稿を保存（版を残す）</button>') +
-      '<span class="note" style="margin:0">' + (view ? '' : esc(data.lastFetch[mid] ? data.lastFetch[mid] + 'の内容' : '最新の内容') + '。変わったところはオレンジの印。') + '</span></div>';
+      (frozen ? '' : '<button class="btn small primary" id="saveScript" type="button">' + ic('check') + 'この回の原稿として保存</button>') +
+      '<span class="note" style="margin:0">' + (frozen ? '' : (sh ? '保存済み：' + fmtStamp(sh.at) + '（保存すると上書き）。' : 'まだ保存していません。') + '変わったところはオレンジの印。') + '</span></div>';
     h += '<div class="script">' + scriptHtml(B) + '</div><div style="height:14px"></div>';
-    var hist = vs.length ? vs.slice().reverse().map(function (v) {
-      var on = view && view.id === v.id;
-      return '<div class="ver-row' + (on ? ' on' : '') + '"><div class="ver-main"><b>' + esc(v.label) + '</b><small>' + fmtStamp(v.at) + ' 保存' + (v.by ? '／' + esc(v.by) : '') + '</small></div>' +
-        '<button class="btn small" data-ver="' + v.id + '" type="button">' + (on ? '表示中' : '開く') + '</button>' +
-        '<button class="btn small" data-vcopy="' + v.id + '" type="button" aria-label="この版をコピー">' + ic('copy') + '</button></div>';
-    }).join('') : '<div class="empty">まだ保存した原稿はありません。決まった時刻の取り直しのたびに自動で残し、「この原稿を保存」でも残せます。</div>';
-    h += panel('scriptHist', ic('clock') + '原稿の履歴（' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + '）', vs.length + '版',
-      '<p class="note">定例会ごとに、読み上げ原稿の版を残します。本番では定例会データベースのページに保存し、過去の回もさかのぼれます。</p>' + hist);
-    var absentList = att.absent.map(function (id) { return esc(memberName(id)); }).join('、') || 'なし';
-    var dairiList = att.dairi.map(function (x) { var e = getEntry(x.entryId); return esc(memberName(x.memberId)) + ' → ' + esc(e ? e.name : '?'); }).join('、') || 'なし';
-    h += panel('att', '欠席・代理（久保田さんの仕組みから受け取り）', null,
-      '<p class="note">ビジホスボードでは入力しません。受け取った内容を人数と読み上げに使います。</p><div>欠席：' + absentList + '</div><div>代理：' + dairiList + '</div>');
+    var all = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).filter(function (m) { return sheetOf(m.id); });
+    var hist = all.length ? all.map(function (m) {
+      var v = sheetOf(m.id), on = m.id === mid;
+      return '<div class="ver-row' + (on ? ' on' : '') + '"><div class="ver-main"><b>' + kiOf(m.date) + '期 ' + fmtDate(m.date) + (m.no ? ' 第' + m.no + '回' : '') + '</b><small>' + fmtStamp(v.at) + ' 保存' + (v.by ? '／' + esc(v.by) : '') + '</small></div>' +
+        '<button class="btn small" data-vmt="' + m.id + '" type="button"' + (on ? ' disabled' : '') + '>' + (on ? '表示中' : '開く') + '</button>' +
+        '<button class="btn small" data-vcopy="' + m.id + '" type="button" aria-label="この回の原稿をコピー">' + ic('copy') + '</button></div>';
+    }).join('') : '<div class="empty">まだ保存した原稿はありません。決まった時刻の取り直しのたびに自動で残し、「この回の原稿として保存」でも残せます。</div>';
+    h += panel('scriptHist', ic('clock') + '定例会ごとの原稿', all.length + '回分',
+      '<p class="note">原稿は定例会ごとに1枚ずつ残ります。同じ回は最新で上書きし、ほかの回の原稿は変わりません。本番では定例会データベースの各回のページに保存します。</p>' + hist);
     return h;
   }
   function copyText(txt, msg) {
@@ -863,15 +860,14 @@
     var mid = data.currentMeetingId;
     var ack = $('#ackChanges'); if (ack) ack.onclick = ackChanges;
     $('#copyScript').onclick = function () {
-      var v = scriptView.mid === mid && versions(mid).find(function (x) { return x.id === scriptView.vid; });
-      copyText(scriptText(v ? v.blocks : buildScript(mid)), '読み上げの全文をコピーしました');
+      var sh = sheetOf(mid), frozen = sh && meeting(mid).date < todayIso();
+      copyText(scriptText(frozen ? sh.blocks : buildScript(mid)), '読み上げの全文をコピーしました');
     };
     var sv = $('#saveScript'); if (sv) sv.onclick = function () {
-      busy(sv, '保存中…', 600, function () { saveScript(mid, '手で保存（' + data.role + '）'); save(); render(); toast('この回の原稿を保存しました'); });
+      busy(sv, '保存中…', 600, function () { saveScript(mid, '手で保存'); save(); render(); toast('この回の原稿を保存しました（上書き）'); });
     };
-    var bl = $('#backLive'); if (bl) bl.onclick = function () { scriptView = { mid: '', vid: '' }; render(); };
-    $$('[data-ver]').forEach(function (b) { b.onclick = function () { scriptView = { mid: mid, vid: b.dataset.ver }; render(); window.scrollTo(0, 0); }; });
-    $$('[data-vcopy]').forEach(function (b) { b.onclick = function () { var v = versions(mid).find(function (x) { return x.id === b.dataset.vcopy; }); if (v) copyText(scriptText(v.blocks), v.label + 'をコピーしました'); }; });
+    $$('[data-vmt]').forEach(function (b) { b.onclick = function () { openMeetingPage(b.dataset.vmt, 'script'); save(); render(); window.scrollTo(0, 0); }; });
+    $$('[data-vcopy]').forEach(function (b) { b.onclick = function () { var v = sheetOf(b.dataset.vcopy), m = meeting(b.dataset.vcopy); if (v) copyText(scriptText(v.blocks), fmtDate(m.date) + 'の原稿をコピーしました'); }; });
   };
 
   /* ---------- グリーター ---------- */
@@ -996,23 +992,27 @@
     var greeters = data.members.filter(function (m) { return hasRole(m, 'グリーター'); });
     function load(field, id) { return list.filter(function (e) { return e[field] === id; }).length; }
     function hostOf(id) { return list.filter(function (e) { return e.host === id; }); }
+    // ビジターと代理は1人に1人。ゲストは同じ番号（同じ部屋）なら1人のビジホスでまとめて担当できる
+    function unitKey(e) { return e.type === 'ビジター' || e.type === '代理' || !e.num ? 'p:' + e.id : 'g:' + e.num; }
+    function unitsOf(id) { var u = []; hostOf(id).forEach(function (e) { var k = unitKey(e); if (u.indexOf(k) < 0) u.push(k); }); return u; }
     var noHost = list.filter(function (e) { return !e.host; }).length, noGreeter = list.filter(function (e) { return !e.greeter; }).length;
     var freeHosts = hosts.filter(function (m) { return !hostOf(m.id).length; }).length;
     var h = ed ? '' : '<div class="hidden-info" style="margin-bottom:12px">' + ic('lock') + '担当を決められるのは、管理者・ビジホスのリーダー・三役です。今は見るだけです。</div>';
     // ビジホス：1人に1人つく。誰を担当しているかを出す
-    h += '<div class="assign-load"><div class="load-col"><div class="load-head">' + ic('user') + 'ビジホス<small class="load-sub">1人に1人</small>' + (noHost ? '<span class="tag t-warn">未定 ' + noHost + '</span>' : '<span class="tag t-ok">全員決定</span>') + '</div>' +
+    h += '<div class="assign-load"><div class="load-col"><div class="load-head">' + ic('user') + 'ビジホス<small class="load-sub">ビジターは1人に1人／ゲストは部屋ごと</small>' + (noHost ? '<span class="tag t-warn">未定 ' + noHost + '</span>' : '<span class="tag t-ok">全員決定</span>') + '</div>' +
       hosts.map(function (m) {
-        var mine = hostOf(m.id), dup = mine.length > 1;
+        var mine = hostOf(m.id), dup = unitsOf(m.id).length > 1;
         return '<div class="vh-row' + (mine.length ? '' : ' free') + (dup ? ' dup' : '') + '"><span>' + esc(m.name) + '</span><span>' +
-          (mine.length ? mine.map(function (e) { return esc((e.num || '代理') + ' ' + e.name); }).join('、') + (dup ? ' <span class="tag t-warn">2人以上</span>' : '') : '空き') + '</span></div>';
+          (mine.length ? mine.map(function (e) { return esc((e.num || '代理') + ' ' + e.name); }).join('、') + (dup ? ' <span class="tag t-warn">2組以上</span>' : '') : '空き') + '</span></div>';
       }).join('') + '<p class="load-foot">空きのビジホス：' + freeHosts + '名</p></div>' +
       '<div class="load-col"><div class="load-head">' + ic('door') + 'グリーター<small class="load-sub">担当している人数</small>' + (noGreeter ? '<span class="tag t-warn">未定 ' + noGreeter + '</span>' : '<span class="tag t-ok">全員決定</span>') + '</div>' +
       greeters.map(function (m) { var n = load('greeter', m.id); return '<div class="load-row"><span>' + esc(m.name) + '</span><span class="bar"><i style="width:' + Math.min(100, n * 20) + '%"></i></span><b>' + n + '人</b></div>'; }).join('') + '</div></div>';
     var tools = ed ? '<button class="btn small" type="button" id="autoAssign">' + ic('shuffle') + '未定の人を自動で振り分ける</button>' : '';
     var rows = list.map(function (e) {
       var hostOpts = hosts.map(function (m) {
-        var other = hostOf(m.id).filter(function (o) { return o !== e; });
-        return { v: m.id, l: m.name + (other.length ? '（' + (other[0].num || '代理') + 'を担当中）' : '') };
+        var other = hostOf(m.id).filter(function (o) { return o !== e && unitKey(o) !== unitKey(e); });
+        var same = hostOf(m.id).filter(function (o) { return o !== e && unitKey(o) === unitKey(e); });
+        return { v: m.id, l: m.name + (other.length ? '（' + (other[0].num || '代理') + 'を担当中）' : same.length ? '（同じ部屋を担当中）' : '') };
       });
       return '<div class="as-row" data-id="' + e.id + '"><div class="as-who"><b>' + esc(e.num || '代理') + '</b> ' + esc(e.name) + ' ' + typeTag(e) +
         '<small>' + esc(e.category || '') + '／紹介者：' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '―')) + '</small></div>' +
@@ -1020,7 +1020,7 @@
         '<label class="as-field f-host"><span>' + ic('user') + 'ビジホス</span><select class="inp' + (e.host ? '' : ' empty-sel') + '" data-ashost' + dis + '>' + opt(hostOpts, e.host, e.hostName ? e.hostName + '（DBにない名前）' : '未定') + '</select></label>' +
         '<label class="as-field f-greeter"><span>' + ic('door') + 'グリーター</span><select class="inp' + (e.greeter ? '' : ' empty-sel') + '" data-asgreeter' + dis + '>' + opt(greeters.map(function (m) { return { v: m.id, l: m.name + '（' + load('greeter', m.id) + '人）' }; }), e.greeter, '未定') + '</select></label></div>';
     }).join('');
-    h += panel('assign', '担当の割り振り', list.length + '名', '<p class="note">ビジターとゲストごとに、担当ビジホスと担当グリーターを決めます。ビジホスは1人に1人つくので、ほかの人を担当中のビジホスには「○○を担当中」と出ます。グリーターのかっこの中は、いま何人担当しているかです。決めた担当は、グリーター資料とZoomの表示名にすぐ反映されます。</p>' +
+    h += panel('assign', '担当の割り振り', list.length + '名', '<p class="note">ビジターとゲストごとに、担当ビジホスと担当グリーターを決めます。ビジターには1人に1人、ゲストは同じ部屋（同じ番号）に1人のビジホスがつきます。ほかの人を担当中のビジホスには「○○を担当中」と出ます（決まりと違う組み方も手で選べます）。グリーターのかっこの中は、いま何人担当しているかです。決めた担当は、グリーター資料とZoomの表示名にすぐ反映されます。</p>' +
       (rows || '<div class="empty">この回のビジター・ゲストはいません。</div>'), tools);
     return h;
   }
@@ -1028,7 +1028,8 @@
     $$('.as-row').forEach(function (row) {
       var e = getEntry(row.dataset.id);
       var hs = $('[data-ashost]', row); hs.onchange = function () {
-        var prev = hs.value && entriesOf(e.meetingId).find(function (o) { return o !== e && !o.cancel && o.host === hs.value; });
+        var uk = function (o) { return o.type === 'ビジター' || o.type === '代理' || !o.num ? 'p:' + o.id : 'g:' + o.num; };
+        var prev = hs.value && entriesOf(e.meetingId).find(function (o) { return o !== e && !o.cancel && o.host === hs.value && uk(o) !== uk(e); });
         e.host = hs.value; if (e.host) e.hostName = '';
         save(); render();
         if (prev) toast(memberName(e.host) + 'さんは ' + (prev.num || '代理') + ' ' + prev.name + 'さんも担当しています。どちらかを変えてください');
@@ -1045,9 +1046,10 @@
         var n = 0, short = 0;
         list.forEach(function (e) {
           if (!e.host && !e.hostName) {
-            // ビジホスは1人に1人。まだ誰も担当していないビジホスをあてる
-            var free = hosts.find(function (m) { return !list.some(function (o) { return o.host === m.id; }); });
-            if (free) { e.host = free.id; n++; } else short++;
+            // ゲストは同じ部屋の人と同じビジホス。それ以外は、まだ誰も担当していないビジホスをあてる
+            var mate = e.num && /^G/.test(e.num) && e.type !== 'ビジター' && list.find(function (o) { return o !== e && o.num === e.num && o.host; });
+            var free = mate ? null : hosts.find(function (m) { return !list.some(function (o) { return o.host === m.id; }); });
+            if (mate) { e.host = mate.host; n++; } else if (free) { e.host = free.id; n++; } else short++;
           }
           if (!e.greeter && greeters.length) { e.greeter = least(greeters, 'greeter').id; n++; }
         });
@@ -1161,12 +1163,13 @@
       var o = data.entries.find(function (x) { return x.id === e.id && x.meetingId === mt.id; });
       e.meetingId = mt.id;
       if (o) {
-        var keepOk = o.kana === e.kana ? o.kanaOk : false;
+        // サイボウズのふりがなは確認済みとして使う。同じふりがなのままなら、手で外した「未確認」はそのまま残す
+        var keepOk = o.kana === e.kana ? o.kanaOk : !!e.kana;
         var keep = { greeter: o.greeter, kanaOk: keepOk, typeOk: o.typeOk, numManual: o.numManual, num: o.numManual ? o.num : (e.num || o.num) };
         Object.assign(o, e, keep);
         if (!o.after && e.after) o.after = e.after;
       } else {
-        e.kanaOk = false; e.typeOk = true; e.greeter = ''; data.entries.push(e);
+        e.kanaOk = !!e.kana; e.typeOk = true; e.greeter = ''; data.entries.push(e);
       }
     });
     p.gone.forEach(function (x) { x.cancel = true; });
@@ -1204,7 +1207,7 @@
     R.changes.forEach(function (c) {
       if (c.add) { if (!getEntry(c.add.id)) data.entries.push(clone(c.add)); return; }
       var e = getEntry(c.id); if (!e) return;
-      Object.keys(c.set).forEach(function (k) { e[k] = c.set[k]; if (k === 'kana') e.kanaOk = false; });
+      Object.keys(c.set).forEach(function (k) { e[k] = c.set[k]; if (k === 'kana') e.kanaOk = !!c.set[k]; });
     });
     if (R.absentAdd) { var a = data.attendance[mid]; R.absentAdd.forEach(function (id) { if (a.absent.indexOf(id) < 0) a.absent.push(id); }); }
     assignNumbers(mid);

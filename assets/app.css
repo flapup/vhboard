@@ -444,3 +444,6 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .abs-hit small { color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .abs-plus svg { width: 16px; height: 16px; color: var(--key); }
 .abs-empty { font-size: 13px; color: var(--sub); padding: 6px 2px; }
+
+.abs-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.abs-extra small { font-weight: 400; color: var(--sub); font-size: 12px; }
