@@ -357,25 +357,73 @@
     render(); window.scrollTo(0, 0);
   }
   function bindSwipe() {
-    var sx = 0, sy = 0, st = 0, ok = false;
-    var el = document.querySelector('.content');
+    var el = document.querySelector('.content'), mn = $('#main');
+    var sx = 0, sy = 0, st = 0, ok = false, mode = '';
+    function neighbor(d) { var vt = visibleTabs(), j = vt.indexOf(data.tab) + d; return j >= 0 && j < vt.length ? vt[j] : null; }
+    function canStart(t) {
+      if (innerWidth >= 1024 || !$('#sheet').hidden) return false;
+      if (t.closest('input, textarea, select, .subtabs, [data-noswipe]')) return false;
+      // 横にスクロールできる場所（auto/scroll）の中では切り替えない
+      for (var n = t; n && n !== el; n = n.parentElement) { var ox = getComputedStyle(n).overflowX; if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 2) return false; }
+      return true;
+    }
+    // 1) 画面を左右にすべらせる：指についてくる → 離した位置で隣のメニューへ
     el.addEventListener('touchstart', function (ev) {
-      ok = false;
-      if (innerWidth >= 1024 || ev.touches.length !== 1 || !$('#sheet').hidden) return;
-      var t = ev.target;
-      if (t.closest('input, textarea, select, .script, .tabs-scroll, .subtabs, [data-noswipe]')) return;
-      // 横にスクロールできる場所の中では切り替えない
-      for (var n = t; n && n !== el; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX !== 'visible') return; }
+      ok = false; mode = '';
+      if (ev.touches.length !== 1 || !canStart(ev.target)) return;
       sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; st = Date.now(); ok = true;
     }, { passive: true });
-    el.addEventListener('touchend', function (ev) {
+    el.addEventListener('touchmove', function (ev) {
+      if (!ok) return;
+      var dx = ev.touches[0].clientX - sx, dy = ev.touches[0].clientY - sy;
+      if (!mode) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y'; }
+      if (mode !== 'x') return;
+      if (ev.cancelable) ev.preventDefault();
+      var edge = !neighbor(dx < 0 ? 1 : -1);
+      mn.style.transition = 'none';
+      mn.style.transform = 'translateX(' + (edge ? dx * 0.2 : dx * 0.6) + 'px)';
+      mn.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
+    }, { passive: false });
+    function release(ev) {
       if (!ok) return; ok = false;
-      var dx = ev.changedTouches[0].clientX - sx, dy = ev.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 800) return;
-      var vt = visibleTabs(), i = vt.indexOf(data.tab), j = i + (dx < 0 ? 1 : -1);
-      if (j < 0 || j >= vt.length) return;
-      goTab(vt[j], dx < 0 ? 1 : -1);
-    }, { passive: true });
+      if (mode !== 'x') { mode = ''; return; }
+      mode = '';
+      var dx = ev.changedTouches[0].clientX - sx, fast = Math.abs(dx) > 30 && Date.now() - st < 250;
+      var next = neighbor(dx < 0 ? 1 : -1);
+      mn.style.transition = 'transform .2s ease, opacity .2s ease';
+      if (next && (Math.abs(dx) > innerWidth * 0.22 || fast)) {
+        mn.style.transform = 'translateX(' + (dx < 0 ? -innerWidth * 0.5 : innerWidth * 0.5) + 'px)'; mn.style.opacity = '0';
+        setTimeout(function () { mn.style.transition = 'none'; mn.style.transform = ''; mn.style.opacity = ''; goTab(next, dx < 0 ? 1 : -1); }, 160);
+      } else {
+        mn.style.transform = ''; mn.style.opacity = '';
+        setTimeout(function () { mn.style.transition = ''; }, 220);
+      }
+    }
+    el.addEventListener('touchend', release, { passive: true });
+    el.addEventListener('touchcancel', release, { passive: true });
+
+    // 2) 下のメニューの上を指でなぞる：黒い塗りつぶしが指についてきて、離したところに切り替わる
+    var bar = $('#tabs'), ink = $('#tabInk'), barOn = false, barMoved = false, bx = 0;
+    function btnAt(x) { var hit = null; $$('#tabs button').forEach(function (b) { if (b.hidden) return; var r = b.getBoundingClientRect(); if (x >= r.left && x <= r.right) hit = b; }); return hit; }
+    bar.addEventListener('touchstart', function (ev) { barOn = true; barMoved = false; bx = ev.touches[0].clientX; }, { passive: true });
+    bar.addEventListener('touchmove', function (ev) {
+      if (!barOn) return;
+      var x = ev.touches[0].clientX; if (Math.abs(x - bx) > 8) barMoved = true;
+      if (!barMoved) return;
+      if (ev.cancelable) ev.preventDefault();
+      var b = btnAt(x); if (!b) return;
+      ink.style.transform = 'translate(' + b.offsetLeft + 'px,' + b.offsetTop + 'px)';
+      $$('#tabs button').forEach(function (o) { o.classList.toggle('hover', o === b); });
+    }, { passive: false });
+    bar.addEventListener('touchend', function (ev) {
+      if (!barOn) return; barOn = false;
+      $$('#tabs button').forEach(function (o) { o.classList.remove('hover'); });
+      if (!barMoved) return; // ふつうに押したときは、ボタンのクリックで切り替わる
+      ev.preventDefault();
+      var b = btnAt(ev.changedTouches[0].clientX);
+      if (!b || b.dataset.tab === data.tab) { moveInk(); return; }
+      var vt = visibleTabs(); goTab(b.dataset.tab, vt.indexOf(b.dataset.tab) - vt.indexOf(data.tab));
+    }, { passive: false });
   }
 
   function render() {

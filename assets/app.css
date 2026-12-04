@@ -68,6 +68,10 @@ mark { background: #FCE3C8; color: inherit; padding: 0 3px; border-radius: 3px; 
 /* 選んでいるメニューは黒で塗りつぶす（FLAPUP Boardのサイドバーと同じ） */
 .tabs button { position: relative; z-index: 1; }
 .tabs button[aria-selected="true"] { color: #fff; }
+.tabs:has(button.hover) button[aria-selected="true"]:not(.hover) { color: var(--sub); }
+.tabs button.hover { color: #fff; }
+.tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (max-width: 1023px) { .content { touch-action: pan-y; } }
 .tabs button[hidden] { display: none; }
 .tab-ink { position: absolute; left: 0; top: 0; z-index: 0; background: #373530; border-radius: 12px; transition: transform .3s cubic-bezier(.3,.7,.3,1), width .3s ease; }
 @keyframes slideL { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
