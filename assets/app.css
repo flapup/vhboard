@@ -332,3 +332,11 @@ table.matrix th:first-child, table.matrix td:first-child { text-align: left; }
 .crumb .back { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 8px 14px 8px 8px; font-weight: 700; cursor: pointer; color: var(--text); font-size: 15px; }
 .crumb-sep { color: #C7C6C3; }
 input[type=checkbox] { accent-color: var(--key); }
+
+/* 原稿の履歴 */
+.ver-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ver-row:first-of-type { border-top: 0; }
+.ver-row.on .ver-main b { color: var(--key); }
+.ver-main { flex: 1; min-width: 0; }
+.ver-main b { display: block; }
+.ver-main small { color: var(--sub); }
