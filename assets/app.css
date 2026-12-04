@@ -538,3 +538,8 @@ body.no-scroll { overflow: hidden; }
 .mt-sheet { background: #F1F1EF; }
 .mt-sheet .sheet-head { background: var(--bg); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .mt-sheet.full .sheet-head { border-radius: 0; }
+
+/* 中のメニュー（参加者・担当決め・読み上げ・グリーター）と中身をひとつの枠にまとめ、つながりを見せる */
+.sub-wrap { background: #FBF3EA; border: 1px solid #F3C99B; border-radius: 14px; padding: 8px; }
+.sub-wrap > .subtabs { margin-bottom: 10px; border-color: #F3C99B; }
+.sub-wrap > #subBody > :last-child { margin-bottom: 0; }

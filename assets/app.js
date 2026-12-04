@@ -663,10 +663,10 @@
         ? '在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数">名（' + (mt.memberFixed === 'manual' ? '手で直した数' : fmtDate(mt.memberFixed) + 'の人数で固定') + '）− 欠席 ' + c.absent + (c.absentExtra ? '（うち名前なし ' + c.absentExtra + '）' : '') + ' − 代理 ' + c.dairi
         : '在籍 ' + c.enrolled + '名（今の人数。開催日に、その日の人数で固定します）− 欠席 ' + c.absent + ' − 代理 ' + c.dairi) + '</p>' +
       absentBlock(mid, mt, att, canAbs, c, dis) + '</section>';
-    h += '<div class="subtabs" role="tablist">' + subs.map(function (x) {
+    h += '<div class="sub-wrap"><div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
-    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div>';
+    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
     return h;
   }
   function absentBlock(mid, mt, att, canAbs, c, dis) {
