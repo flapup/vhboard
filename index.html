@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ビジホスボード</title>
+<meta name="theme-color" content="#D9730D">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/app.css?v=2">
+</head>
+<body>
+<div class="head-sticky">
+<header class="topbar">
+  <button class="brand" id="brand" type="button" aria-label="トップに戻る">
+    <img src="assets/icon.svg" alt="" width="30" height="30">
+    <span class="brand-name">ビジホスボード</span>
+  </button>
+  <div class="top-controls">
+    <label class="select-wrap meeting-select">
+      <span class="sr">定例会</span>
+      <select id="meetingSelect"></select>
+    </label>
+    <label class="select-wrap role-select">
+      <span class="role-label">見る人</span>
+      <select id="roleSelect"></select>
+    </label>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" data-tab="list">ビジター</button>
+  <button role="tab" data-tab="script">読み上げ</button>
+  <button role="tab" data-tab="greeter">グリーター</button>
+  <button role="tab" data-tab="after">後追い</button>
+  <button role="tab" data-tab="import">取り込み</button>
+  <button role="tab" data-tab="settings">設定</button>
+  <span class="tab-ink" id="tabInk"></span>
+</nav>
+</div>
+<div class="demo-band" id="demoBand">デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。</div>
+
+<main id="main"></main>
+
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
+  <div class="sheet-head" id="sheetHead">
+    <div class="grip"></div>
+    <div class="sheet-bar">
+      <button class="icon-btn" id="sheetExpand" type="button" aria-label="画面いっぱいに広げる"></button>
+      <h2 id="sheetTitle"></h2>
+      <button class="icon-btn" id="sheetClose" type="button" aria-label="閉じる"></button>
+    </div>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<div class="menu" id="pressMenu" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="assets/config.js?v=2"></script>
+<script src="assets/demo-data.js?v=2"></script>
+<script src="assets/app.js?v=2"></script>
+</body>
+</html>
