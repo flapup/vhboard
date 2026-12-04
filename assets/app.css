@@ -230,7 +230,7 @@ table.matrix th:first-child, table.matrix td:first-child { text-align: left; }
 .sheet-bar h2 { margin: 0; font-size: 16px; flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn { border: 0; background: none; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
 .icon-btn:hover { background: var(--bg2); }
-.sheet-body { overflow-y: auto; padding: 14px 16px 0; -webkit-overflow-scrolling: touch; }
+.sheet-body { min-height: 0; overscroll-behavior: contain; overflow-y: auto; padding: 14px 16px 0; -webkit-overflow-scrolling: touch; }
 
 /* 長押しメニュー */
 .menu { position: fixed; z-index: 50; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; min-width: 200px; }
@@ -510,7 +510,13 @@ input.mini { width: 4.2em; font-size: 12px; padding: 0 4px; border: 1px solid va
 .mt-sheet { z-index: 35; width: min(1000px, calc(100vw - 48px)); height: 90vh; max-height: 90vh; }
 .mt-sheet .sheet-body { flex: 1; padding-bottom: 24px; }
 .mt-sheet .crumb { margin-bottom: 10px; }
-@media (max-width: 600px) { .mt-sheet { width: 100%; height: 92vh; max-height: 92vh; } .mt-sheet.full { height: 100vh; max-height: 100vh; } }
+@media (max-width: 600px) {
+  /* iPhoneのSafariでは vh が画面より大きくなるので、見えている高さ（dvh）で決める */
+  .mt-sheet { width: 100%; height: 88vh; max-height: 88vh; height: 88dvh; max-height: calc(100dvh - 48px); }
+  .mt-sheet.full { height: 100vh; max-height: 100vh; height: 100dvh; max-height: 100dvh; }
+  .sheet { max-height: calc(100dvh - 48px); }
+  .sheet.full { height: 100dvh; max-height: 100dvh; }
+}
 body.no-scroll { overflow: hidden; }
 
 .abs-extra .stepper input { width: 4.5em; flex: none; }
@@ -523,3 +529,5 @@ body.no-scroll { overflow: hidden; }
 .say-x { width: 36px; height: 36px; color: var(--sub); }
 .say-x:hover { color: var(--red); background: var(--bg2); }
 .say-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; background: var(--bg2); border-radius: 10px; font-size: 13px; color: var(--sub); }
+
+.sheet.full .sheet-head { padding-top: env(safe-area-inset-top); }
