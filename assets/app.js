@@ -338,8 +338,9 @@
   function moveInk() {
     var b = $('#tabs button[aria-selected="true"]'); var ink = $('#tabInk');
     if (!b) return;
-    ink.style.width = b.offsetWidth - 16 + 'px';
-    ink.style.transform = 'translateX(' + (b.offsetLeft + 8) + 'px)';
+    var w = Math.min(40, b.offsetWidth - 16);
+    ink.style.width = w + 'px';
+    ink.style.transform = 'translateX(' + (b.offsetLeft + (b.offsetWidth - w) / 2) + 'px)';
   }
 
   function render() {
