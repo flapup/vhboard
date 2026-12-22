@@ -1369,8 +1369,8 @@
     var c = counts(mid);
     var B = [];
     function changed(e, f) { var x = d[e.id]; return x && (x.kind === 'new' || (x.fields && x.fields.indexOf(f) >= 0)); }
-    function kanaOf(e) { return realKana(e) || '（ふりがな未入力：' + e.name + '）'; }
-    function warn(e) { return (!realKana(e) || !e.kanaOk) ? '未確認' : ''; }
+    function kanaOf(e) { return realKana(e) || '（ふりがな未入力）'; }
+    function redOf(e) { return realKana(e) && !e.kanaOk ? realKana(e) : ''; } // まだ確認できていないふりがなは赤文字
 
     B.push({ k: 'head', sec: 'open', t: 'あいさつ' });
     B.push({ k: 'p', t: t.open.replace('{チャプター}', CFG.chapterReading || CFG.chapterName || '') });
@@ -1379,7 +1379,7 @@
     if (!visitors.length) B.push({ k: 'hint', t: '今回はビジターがいません' });
     visitors.forEach(function (e) {
       var sp = sponsorReading(e);
-      B.push({ k: 'person', num: e.num, sub: (sp ? sp + 'さんご紹介' : '') + (omitCat ? '' : '　' + (e.category || '')), who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
+      B.push({ k: 'person', num: e.num, sub: (sp ? sp + 'さんご紹介' : '') + (omitCat ? '' : '　' + (e.category || '')), who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
     });
     B.push({ k: 'p', t: t.visitorsEnd });
     if (dairi.length || ge.length || others.length) {
@@ -1387,17 +1387,17 @@
       B.push({ k: 'p', t: t.guestIntro });
       dairi.forEach(function (e) {
         var m = member(e.dairiFor); var mk = m ? memberReading(m) : sponsorReading(e);
-        B.push({ k: 'person', num: '代理', sub: '本日は、' + mk + ' さんの代理として', who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
+        B.push({ k: 'person', num: '代理', sub: '本日は、' + mk + ' さんの代理として', who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
       });
       var byCh = {};
       ge.forEach(function (e) { var key = (e.region || '') + '|' + (e.chapter || e.company || ''); (byCh[key] = byCh[key] || []).push(e); });
       Object.keys(byCh).forEach(function (key) {
         var p = key.split('|');
         byCh[key].forEach(function (e, i) {
-          B.push({ k: 'person', num: e.num, sub: i === 0 ? (p[0] ? p[0] + 'リージョン　' : '') + (p[1] ? p[1] + 'チャプターより' : '他チャプターより') : '', who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
+          B.push({ k: 'person', num: e.num, sub: i === 0 ? (p[0] ? p[0] + 'リージョン　' : '') + (p[1] ? p[1] + 'チャプターより' : '他チャプターより') : '', who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
         });
       });
-      others.forEach(function (e) { B.push({ k: 'person', num: e.num, sub: e.type, who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) }); });
+      others.forEach(function (e) { B.push({ k: 'person', num: e.num, sub: e.type, who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) }); });
       B.push({ k: 'p', t: t.guestEnd });
     }
     B.push({ k: 'head', sec: 'counts', t: '人数' });
@@ -1407,7 +1407,7 @@
     B.push({ k: 'head', sec: 'presen', t: '15秒プレゼン（ビジターのみ・番号順）' });
     B.push({ k: 'p', t: t.presenIntro });
     visitors.forEach(function (e, i) {
-      B.push({ k: 'person', num: (i + 1) + '人目', sub: e.num, who: (i === 0 ? 'ではお一人目の ' : '') + kanaOf(e) + '　様' + (i === 0 ? '、ご準備はよろしいでしょうか？' : ''), mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
+      B.push({ k: 'person', num: (i + 1) + '人目', sub: e.num, who: (i === 0 ? 'ではお一人目の ' : '') + kanaOf(e) + '　様' + (i === 0 ? '、ご準備はよろしいでしょうか？' : ''), mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
     });
     B.push({ k: 'hint', t: '声が届かないとき：' + t.noVoice });
     B.push({ k: 'p', t: t.presenEnd });
@@ -1442,7 +1442,7 @@
           '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
       }
       if (b.k === 'person') {
-        var who = esc(b.who); if (b.mark) who = '<mark>' + who + '</mark>';
+        var who = paintRed(esc(redWho(b.who, b.red))); if (b.mark) who = '<mark>' + who + '</mark>';
         return '<div class="person"><div class="sub">' + esc(b.num || '') + '</div><div><div class="sub">' + esc(b.sub || '') + '</div><div class="who">' + who + (b.memo ? '<span class="tag-unconfirmed">' + esc(b.memo) + '</span>' : '') + '</div></div></div>';
       }
       return '';
@@ -1504,7 +1504,7 @@
     '.doc-head{border-bottom:2px solid #D9730D;padding-bottom:4px;margin-bottom:8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}' +
     '.doc-head h1{font-size:15pt;margin:0;line-height:1.3}.doc-head h1 small{font-size:10.5pt;font-weight:700;margin-left:10px}' +
     '.doc-head .meta{font-size:8.5pt;color:#787774;text-align:right;line-height:1.4}' +
-    '.sec{margin:0 0 28px}.sec:last-child{margin-bottom:0}' +
+    '.sec{margin:0 0 48px}.sec:last-child{margin-bottom:0}' +
     '.sec h2{font-size:9.5pt;color:#D9730D;margin:0 0 6px;padding:1px 0 1px 7px;border-left:3px solid #D9730D;line-height:1.5;break-after:avoid;page-break-after:avoid}' +
     '.sec h2 .hint{display:inline;font-weight:400;margin-left:8px}' +
     '.sec p{margin:0 0 3px}' +
@@ -1515,11 +1515,18 @@
     '.prow .lead{flex:0 1 auto;min-width:0;font-size:9pt;color:#55534E}.nw{white-space:nowrap}' +
     '.prow .who{flex:1;font-size:13pt;font-weight:700;line-height:1.45}' +
     '.people.two .who{font-size:12pt}' +
-    '.prow .memo{display:inline-block;font-size:7.5pt;line-height:1.3;color:#fff;background:#D44C47;border-radius:3px;padding:0 4px;font-weight:700;margin-left:6px;vertical-align:middle}' +
+    '.kana-red{color:#D44C47}.prow .memo{display:inline-block;font-size:7.5pt;line-height:1.3;color:#fff;background:#D44C47;border-radius:3px;padding:0 4px;font-weight:700;margin-left:6px;vertical-align:middle}' +
     'table.counts{border-collapse:collapse;margin:2px 0 3px}' +
     'table.counts td{border:1px solid #E3E2DF;padding:2px 12px;text-align:center;font-size:8.5pt;color:#787774;line-height:1.35}' +
     'table.counts td b{font-size:12.5pt;color:#37352F;margin-left:4px}' +
     'table.counts td.total{background:#37352F;color:#fff;border-color:#37352F}table.counts td.total b{color:#fff}';
+  /* 読み上げの名前のうち、まだ確認できていないふりがなを赤文字にする（語ごとに印を付け、エスケープのあとでspanに変える） */
+  function redWho(who, red) {
+    var s = String(who || ''); if (!red) return s;
+    var i = s.indexOf(red); if (i < 0) return s;
+    return s.slice(0, i) + red.replace(/[^\s\u3000]+/g, function (t) { return '\u0001' + t + '\u0002'; }) + s.slice(i + red.length);
+  }
+  function paintRed(h) { return h.replace(/\u0001/g, '<span class="kana-red">').replace(/\u0002/g, '</span>'); }
   function printBody(B) {
     var out = '', rows = [], firstLong = false;
     function flush() {
@@ -1539,7 +1546,7 @@
       }
       else if (b.k === 'person' && !rows.length) firstLong = String(b.who || '').length > 18;
       if (b.k === 'person') rows.push('<div class="prow"><span class="no">' + esc(b.num || '') + '</span>' + (b.sub ? '<span class="lead">' + esc(b.sub) + '</span>' : '') +
-        '<span class="who' + (String(b.who || '').length <= 18 ? ' nw' : '') + '">' + esc(b.who).replace(/([^\s\u3000]+)[\s\u3000]+様/g, '<span class="nw">$1\u3000様</span>') + (b.memo ? '<span class="memo">' + esc(b.memo) + '</span>' : '') + '</span></div>');
+        '<span class="who' + (String(b.who || '').length <= 18 ? ' nw' : '') + '">' + paintRed(esc(redWho(b.who, b.red)).replace(/([^\s\u3000]+)[\s\u3000]+様/g, '<span class="nw">$1\u3000様</span>')) + (b.memo ? '<span class="memo">' + esc(b.memo) + '</span>' : '') + '</span></div>');
     });
     flush();
     return out + (out ? '</section>' : '');
