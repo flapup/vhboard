@@ -1528,15 +1528,17 @@
   }
   function paintRed(h) { return h.replace(/\u0001/g, '<span class="kana-red">').replace(/\u0002/g, '</span>'); }
   function printBody(B) {
-    var out = '', rows = [], firstLong = false;
+    var out = '', rows = [], firstLong = false, curSec = '';
     function flush() {
       if (!rows.length) return;
+      // ビジターの紹介は段組みにせず、1人1行で並べる
+      if (curSec === 'visitors') { out += '<div class="people">' + rows.join('') + '</div>'; rows = []; firstLong = false; return; }
       if (rows.length > 10 && firstLong) { out += '<div class="people lead-row">' + rows[0] + '</div>'; rows = rows.slice(1); }
       out += '<div class="people' + (rows.length > 10 ? ' two' : '') + '">' + rows.join('') + '</div>'; rows = []; firstLong = false;
     }
     B.forEach(function (b) {
       if (b.k !== 'person') flush();
-      if (b.k === 'head') out += (out ? '</section>' : '') + '<section class="sec"><h2>' + esc(b.t) + '</h2>';
+      if (b.k === 'head') { curSec = b.sec || ''; out += (out ? '</section>' : '') + '<section class="sec"><h2>' + esc(b.t) + '</h2>'; }
       else if (b.k === 'hint') { if (/<\/h2>$/.test(out)) out = out.replace(/<\/h2>$/, '<span class="hint">' + esc(b.t) + '</span></h2>'); else out += '<p class="hint">' + esc(b.t) + '</p>'; }
       else if (b.k === 'p') out += '<p>' + esc(b.t).replace(/\n/g, '<br>') + '</p>';
       else if (b.k === 'counts') {
