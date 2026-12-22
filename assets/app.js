@@ -867,6 +867,30 @@
     });
   }
 
+  /* 定例会の概要を編集する（第何回・在籍数・名前なしの欠席）。開催日は参加者とつながっているので、ここでは変えない */
+  function openMeetingEdit(mt, focus) {
+    var c = counts(mt.id);
+    var h = '<form id="mtEditForm">' +
+      '<div class="field"><label>開催日</label><p style="margin:4px 0 0;font-weight:700">' + fmtDate(mt.date) + '（' + kiOf(mt.date) + '期）</p><p class="note">開催日は参加者とつながっているので、ここでは変えられません。</p></div>' +
+      '<div class="two"><div class="field"><label for="meNo">第何回</label><input type="number" class="inp" id="meNo" name="no" min="1" inputmode="numeric" value="' + (mt.no || '') + '" placeholder="例：285"></div>' +
+      '<div class="field"><label for="meTotal">在籍数</label><input type="number" class="inp" id="meTotal" name="total" min="0" inputmode="numeric" value="' + c.enrolled + '"></div></div>' +
+      '<div class="field"><label for="meAbx">名前なしの欠席</label><input type="number" class="inp" id="meAbx" name="abx" min="0" inputmode="numeric" value="' + (+mt.absentExtra || 0) + '" style="max-width:200px"><p class="note">名前のわからない欠席の人数です。名前のある欠席は概要のタブで入れます。</p></div>' +
+      '<div class="form-actions"><button class="btn" type="button" id="meCancel">閉じる</button><button class="btn primary" type="submit">保存</button></div></form>';
+    openSheet('定例会の概要を編集', h, function (body) {
+      var f = $('#mtEditForm', body), fNo = $('#meNo', body), fTotal = $('#meTotal', body), fAbx = $('#meAbx', body);
+      var first = focus === 'no' || !mt.no ? fNo : null; if (first) setTimeout(function () { first.focus(); }, 60);
+      $('#meCancel', body).onclick = function () { closeSheet(); };
+      f.onsubmit = function (ev) {
+        ev.preventDefault();
+        var n = parseInt(half(fNo.value), 10); mt.no = n > 0 ? n : '';
+        var t = parseInt(half(fTotal.value), 10);
+        if (!isNaN(t) && t !== c.enrolled) { mt.memberTotal = Math.max(0, t); mt.memberFixed = 'manual'; }
+        var x = parseInt(half(fAbx.value), 10); mt.absentExtra = isNaN(x) ? 0 : Math.max(0, x);
+        save(); closeSheet(true); render(); toast('定例会の概要を保存しました');
+      };
+    });
+  }
+
   /* ---------- 定例会のページ（この回の情報をまとめて見る） ---------- */
   function renderMeetingPage() {
     var mt = meeting(), mid = mt.id, c = counts(mid), subs = visibleSubs();
@@ -885,6 +909,7 @@
       '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-dark">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
       (sheetOf(mid) ? '<span class="tag t-dark">原稿あり</span>' : '') + '</div>' +
+      (isEditor() ? '<button type="button" class="card-edit mt-edit" id="mtEdit" aria-label="定例会の概要を編集" title="定例会の概要を編集">' + ic('edit') + '</button>' : '') +
       '</section>';
     // タブの下の数字：概要＝総勢、参加者＝キャンセルを除いた人数、担当決め＝ビジホスが未定の人数（読み上げ・グリーターは名前だけ）
     var live = list.filter(function (e) { return !e.cancel; });
@@ -935,10 +960,8 @@
     var mt = meeting();
     var sorted = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var i = sorted.indexOf(mt);
-    var ne = $('#mtNoEdit'); if (ne) ne.onclick = function () {
-      var v = prompt(fmtDate(mt.date) + 'は第何回ですか？', mt.no || ''); if (v === null) return;
-      var n = parseInt(half(v), 10); mt.no = n > 0 ? n : ''; save(); render();
-    };
+    var ne = $('#mtNoEdit'); if (ne) ne.onclick = function () { openMeetingEdit(mt, 'no'); };
+    var me = $('#mtEdit'); if (me) me.onclick = function () { openMeetingEdit(mt); };
     $('#mtPrev').onclick = function () { if (sorted[i - 1]) { openMeetingPage(sorted[i - 1].id, data.sub); save(); render(); } };
     $('#mtNext').onclick = function () { if (sorted[i + 1]) { openMeetingPage(sorted[i + 1].id, data.sub); save(); render(); } };
     function setAbx(n) { mt.absentExtra = Math.max(0, n); save(); render(); }
