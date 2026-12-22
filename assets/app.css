@@ -53,6 +53,7 @@ mark { background: #FCE3C8; color: inherit; padding: 0 3px; border-radius: 3px; 
 .role-label { font-size: 12px; color: #CFCDC9; white-space: nowrap; }
 .select-wrap select { border-color: #5A5852; color: var(--text); }
 .demo-band { background: var(--key-bg); color: #8A4A0B; font-size: 13px; padding: 6px 16px; }
+.demo-band.mine { background: #EDF3EC; color: #2B593F; }
 
 /* タブ */
 /* スマホ・タブレット：画面の下にアイコンつきのメニュー（FLAPUP Boardと同じ形） */

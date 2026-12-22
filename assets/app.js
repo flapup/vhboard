@@ -6,6 +6,8 @@
   var CFG = window.VHB_CONFIG || {};
   var DEMO = window.VHB_DEMO;
   var STORE_KEY = 'vhboard-demo-v3';
+  var MINE_KEY = 'vhboard-mine-v1'; // 自分用（本物のデータ）。この端末のブラウザにだけ保存し、どこにも送らない
+  var MEMBER_ROLES = ['ビジホス', 'グリーター', 'ビジホスリーダー', 'オープンネットワーカー', '三役'];
   var PANEL_KEY = 'vhboard-panels';
 
   var ROLES = ['管理者', 'ビジホスリーダー', '三役', 'オープンネットワーカー', 'グリーター', 'ビジホス'];
@@ -127,16 +129,44 @@
     return d;
   }
   function load() {
+    var mine = lsGet(MINE_KEY);
+    if (mine) { try { var m = JSON.parse(mine); if (m && m.entries) { m.mine = true; return m; } } catch (e) { } }
     var raw = lsGet(STORE_KEY);
-    if (raw) { try { var d = JSON.parse(raw); if (d && d.entries) return d; } catch (e) { } }
+    if (raw) { try { var d = JSON.parse(raw); if (d && d.entries && !d.imported) return d; } catch (e) { } }
     return fresh();
   }
-  function save() { if (!data.imported) lsSet(STORE_KEY, JSON.stringify(data)); }
+  function save() {
+    if (data.mine) lsSet(MINE_KEY, JSON.stringify(data));
+    else if (!data.imported) lsSet(STORE_KEY, JSON.stringify(data));
+  }
+  /* 本物のCSVか名簿を初めて入れたとき、架空のデータを消して自分用に切り替える（設定とひな型は引き継ぐ） */
+  function startMine() {
+    if (data.mine) return;
+    data.entries = []; data.meetings = []; data.attendance = {}; data.baseline = {}; data.baseAttendance = {}; data.lastFetch = {};
+    data.members = []; data.memberTotal = 0; data.scripts = {}; data.openMeeting = ''; data.currentMeetingId = '';
+    data.imported = false; data.mine = true; data.role = '管理者';
+  }
+  /* 名簿を入れ直したあと、参加者の担当ビジホス・代理元をつなぎ直す */
+  function relink() {
+    data.entries.forEach(function (e) {
+      if (!member(e.host) && e.hostName) { var h = memberByName(e.hostName); if (h) { e.host = h.id; e.hostName = ''; } }
+      if (e.type === '代理' && !member(e.dairiFor)) { var dm = memberByName(e.sponsor); e.dairiFor = dm ? dm.id : ''; }
+      var hm = member(e.host); if (hm && e.imported) { hm.roles = hm.roles || []; if (hm.roles.indexOf('ビジホス') < 0) hm.roles.push('ビジホス'); }
+    });
+  }
 
   function meeting(id) { return data.meetings.find(function (m) { return m.id === (id || data.currentMeetingId); }); }
   function entriesOf(mid) { return data.entries.filter(function (e) { return e.meetingId === (mid || data.currentMeetingId); }); }
   function member(id) { return data.members.find(function (m) { return m.id === id; }); }
-  function memberByName(name) { var n = nospace(name); if (!n) return null; return data.members.find(function (m) { return nospace(m.name) === n; }); }
+  function nameKeys(name) {
+    var n = nospace(name).replace(/さん$/, ''), out = [n];
+    var mm = n.match(/^(.*?)[（(](.*?)[）)]$/); if (mm) { out.push(mm[1], mm[2]); }
+    return out.filter(Boolean);
+  }
+  function memberByName(name) {
+    var ks = nameKeys(name); if (!ks.length) return null;
+    return data.members.find(function (m) { return nameKeys(m.name).some(function (k) { return ks.indexOf(k) >= 0; }); });
+  }
   function memberName(id, fallback) { var m = member(id); return m ? m.name : (fallback || ''); }
   function hasRole(m, r) { return m && m.roles && m.roles.indexOf(r) >= 0; }
   function isEditor() { return EDITORS.indexOf(data.role) >= 0; }
@@ -224,12 +254,17 @@
     }).map(function (o) { return meeting(o.meetingId).date; }).sort();
   }
 
+  /* メンバーの呼び方：ふりがながあれば名字のふりがな、なければ名字（空白がなければ名前全体） */
+  function memberReading(m) {
+    if (m.kana) return m.kana.split(/[\s　]+/)[0];
+    return String(m.name || '').trim().split(/[\s　]+/)[0];
+  }
   function sponsorReading(e) {
     var s = (e.sponsor || '').trim();
     if (!s || s === '*') return '';
     if (/^[GＧ]$/.test(s)) return 'G';
     var m = memberByName(s);
-    if (m) return m.kana.split(/[\s　]+/)[0];
+    if (m) return memberReading(m);
     return s.replace(/さん$/, '');
   }
   function zoomName(e) {
@@ -247,7 +282,7 @@
     if (e.type === '代理') { var dm = member(e.dairiFor); mid = 'D' + (dm ? dm.num : '???'); }
     else if (e.type === 'ビジター') mid = 'VH' + digits(e.num);
     else mid = 'VH' + (e.num || '');
-    return m.num + '/' + mid + '/' + m.han + '/' + nospace(m.name) + '/' + m.category;
+    return (m.num || '*') + '/' + mid + '/' + (m.han || '*') + '/' + nospace(m.name) + '/' + (m.category || '');
   }
   function typeTag(e) {
     if (e.cancel) return '<span class="tag t-cancel">キャンセル</span>';
@@ -282,7 +317,7 @@
   function freezeMembers() {
     var t = todayIso(), changed = false;
     data.meetings.forEach(function (m) {
-      if (m.date <= t && !m.memberFixed) { if (m.memberTotal === undefined || m.memberTotal === null || m.memberTotal === '') m.memberTotal = data.memberTotal; m.memberFixed = m.date; changed = true; }
+      if (m.date <= t && !m.memberFixed && (data.memberTotal || (m.memberTotal !== undefined && m.memberTotal !== null && m.memberTotal !== ''))) { if (m.memberTotal === undefined || m.memberTotal === null || m.memberTotal === '') m.memberTotal = data.memberTotal; m.memberFixed = m.date; changed = true; }
     });
     if (changed) save();
   }
@@ -326,7 +361,10 @@
     if (SUBS.indexOf(data.tab) >= 0) { data.sub = data.tab; data.tab = 'meetings'; data.openMeeting = true; }
     if (!meeting()) { data.openMeeting = false; if (data.meetings[0]) data.currentMeetingId = data.meetings[0].id; }
     $('#roleSelect').innerHTML = ROLES.map(function (r) { return '<option' + (r === data.role ? ' selected' : '') + '>' + r + '</option>'; }).join('');
-    $('#demoBand').hidden = CFG.mode !== 'demo';
+    var band = $('#demoBand');
+    band.hidden = CFG.mode !== 'demo';
+    band.classList.toggle('mine', !!data.mine);
+    band.textContent = data.mine ? '自分用：データはこの端末のブラウザにだけ保存しています（どこにも送りません）。' + (data.members.length ? '' : 'メンバー名簿がまだ入っていません（取り込みから入れられます）。') : 'デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。';
     var vt = visibleTabs();
     if (vt.indexOf(data.tab) < 0) data.tab = 'meetings';
     $$('#tabs button').forEach(function (b) {
@@ -647,7 +685,7 @@
     var h = '<nav class="crumb"><span class="spacer"></span>' +
       '<button class="btn small" type="button" id="mtPrev"' + (prev ? '' : ' disabled') + '>' + ic('back') + '前の回</button>' +
       '<button class="btn small" type="button" id="mtNext"' + (next ? '' : ' disabled') + '>次の回' + ic('chev') + '</button></nav>';
-    h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2><span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>' +
+    h += '<section class="mt-summary"><div class="mt-sum-head"><h2>' + fmtDate(mt.date) + '</h2>' + (isEditor() ? '<button type="button" class="linkish note" id="mtNoEdit" style="margin:0" title="第何回かを直す">' + (mt.no ? '第' + mt.no + '回' : '回数未設定（押して入れる）') + '</button>' : '<span class="note" style="margin:0">' + (mt.no ? '第' + mt.no + '回' : '回数未設定') + '</span>') +
       '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-dark">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
       (sheetOf(mid) ? '<span class="tag t-dark">原稿あり</span>' : '') + '</div>' +
@@ -688,6 +726,10 @@
     var mt = meeting();
     var sorted = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var i = sorted.indexOf(mt);
+    var ne = $('#mtNoEdit'); if (ne) ne.onclick = function () {
+      var v = prompt(fmtDate(mt.date) + 'は第何回ですか？', mt.no || ''); if (v === null) return;
+      var n = parseInt(half(v), 10); mt.no = n > 0 ? n : ''; save(); render();
+    };
     $('#mtPrev').onclick = function () { if (sorted[i - 1]) { openMeetingPage(sorted[i - 1].id, data.sub); save(); render(); } };
     $('#mtNext').onclick = function () { if (sorted[i + 1]) { openMeetingPage(sorted[i + 1].id, data.sub); save(); render(); } };
     function setAbx(n) { mt.absentExtra = Math.max(0, n); save(); render(); }
@@ -837,7 +879,7 @@
     var e = isNew ? { id: 'n' + Date.now(), meetingId: data.currentMeetingId, type: 'ビジター', name: '', kana: '', kanaOk: false, typeOk: true, category: '', sponsor: '', host: '', greeter: '', han: '' } : getEntry(id);
     var dr = drafts[e.id] || {};
     function v(k) { return dr[k] != null ? dr[k] : e[k]; }
-    var hosts = data.members.filter(function (m) { return hasRole(m, 'ビジホス'); }).map(function (m) { return { v: m.id, l: m.name + '（' + m.han + '）' }; });
+    var hosts = data.members.filter(function (m) { return hasRole(m, 'ビジホス'); }).map(function (m) { return { v: m.id, l: m.name + (m.han ? '（' + m.han + '）' : '') }; });
     var greeters = data.members.filter(function (m) { return hasRole(m, 'グリーター'); }).map(function (m) { return { v: m.id, l: m.name }; });
     var allMembers = data.members.map(function (m) { return { v: m.id, l: m.name }; });
     var rv = isNew ? [] : revisits(e);
@@ -995,7 +1037,7 @@
       B.push({ k: 'head', sec: 'guests', t: 'ゲストの紹介（' + (dairi.length + ge.length + others.length) + '名）' });
       B.push({ k: 'p', t: t.guestIntro });
       dairi.forEach(function (e) {
-        var m = member(e.dairiFor); var mk = m ? m.kana.split(/[\s　]+/)[0] : sponsorReading(e);
+        var m = member(e.dairiFor); var mk = m ? memberReading(m) : sponsorReading(e);
         B.push({ k: 'person', num: '代理', sub: '本日は、' + mk + ' さんの代理として', who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), memo: warn(e) });
       });
       var byCh = {};
@@ -1375,7 +1417,7 @@
         '<button class="btn" id="refWed" type="button">' + ic('refresh') + '水曜4:30の取り直しを試す</button>' +
         '<button class="btn" id="resetDemo" type="button">' + ic('undo') + 'デモデータに戻す</button></div>');
     }
-    var body = '<p class="note">サイボウズの「CSVに書き出す」で出したファイルを入れます。開催日でしぼり、レコード番号を目印に、編集は上書き・なくなったものはキャンセル・新しい番号は追加にします。<br><b>読み込んだファイルはこの画面の中だけで使い、どこにも送りません。</b>画面を閉じると消えます。</p>' +
+    var body = '<p class="note">サイボウズの「CSVに書き出す」で出したファイルを入れます。開催日でしぼり、レコード番号を目印に、編集は上書き・なくなったものはキャンセル・新しい番号は追加にします。<br><b>読み込んだ内容はこの端末のブラウザにだけ保存し、どこにも送りません。</b>' + (data.mine ? '' : '入れると架空のデータは消え、自分用に切り替わります。') + '</p>' +
       '<label class="dropzone" id="drop">' + ic('upload') + ' CSVファイルを選ぶ（またはここに置く）<input type="file" id="csvFile" accept=".csv,text/csv" hidden></label>';
     if (importState) {
       var s = importState;
@@ -1386,6 +1428,8 @@
         '<button class="btn primary" id="applyImport" type="button">' + ic('upload') + 'この内容で取り込む</button>';
     }
     h += panel('import', 'サイボウズのCSVを取り込む', null, body);
+    h += memberImportPanel();
+    if (data.mine) h += minePanel();
     return h;
   }
   function previewImport() {
@@ -1403,16 +1447,16 @@
     return { rows: rows, mt: mt, add: add, upd: upd, gone: gone, same: same };
   }
   function applyImport() {
-    if (!data.imported) {
-      // 本物のCSVを初めて入れたときは、架空の参加者を消して入れ替える（メンバーは架空のまま）
-      data.entries = data.entries.filter(function (e) { return e.imported; });
-      data.meetings = []; data.attendance = {}; data.baseline = {}; data.baseAttendance = {}; data.lastFetch = {};
-    }
+    startMine();
     var p = previewImport(), s = importState, iso = isoDate(s.date);
     var mt = p.mt;
     if (!mt) {
       var maxNo = Math.max.apply(null, data.meetings.map(function (m) { return m.no || 0; }));
-      mt = { id: 'mt-' + iso.replace(/-/g, ''), date: iso, no: '', vhFixed: false }; data.meetings.push(mt);
+      // 第何回は、回数が入っているいちばん近い回から週の差で見当をつける（あとで直せる）
+      var guess = '', best = null;
+      data.meetings.forEach(function (m) { if (!m.no) return; var wk = Math.round((new Date(iso + 'T00:00:00') - new Date(m.date + 'T00:00:00')) / 864e5 / 7); if (!best || Math.abs(wk) < Math.abs(best.wk)) best = { wk: wk, no: m.no }; });
+      if (best) guess = best.no + best.wk;
+      mt = { id: 'mt-' + iso.replace(/-/g, ''), date: iso, no: guess > 0 ? guess : '', vhFixed: false }; data.meetings.push(mt);
       data.attendance[mt.id] = { absent: [], dairi: [] };
     }
     var firstTime = !data.baseline[mt.id] && !entriesOf(mt.id).length;
@@ -1438,17 +1482,128 @@
     data.currentMeetingId = mt.id;
     if (firstTime) { data.baseline[mt.id] = snapshot(mt.id); data.baseAttendance[mt.id] = clone(data.attendance[mt.id]); data.lastFetch[mt.id] = 'はじめての取り込み'; }
     else data.lastFetch[mt.id] = '前回の取り込み';
-    data.imported = true; // 本物のデータは保存しない
+    relink(); freezeMembers();
     openMeetingPage(mt.id, 'list');
     importState = null;
+    save();
     render();
-    toast('取り込みました（追加' + p.add.length + '・上書き' + p.upd.length + '・キャンセル' + p.gone.length + '）。この画面を閉じると消えます');
+    toast('取り込みました（追加' + p.add.length + '・上書き' + p.upd.length + '・キャンセル' + p.gone.length + '）。この端末に保存しました');
   }
+  function decodeText(buf) {
+    var u = new Uint8Array(buf);
+    if (u[0] === 0xEF && u[1] === 0xBB && u[2] === 0xBF) return new TextDecoder('utf-8').decode(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { }
+    try { return new TextDecoder('shift_jis', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('utf-8').decode(buf); }
+  }
+
+  /* ---------- メンバー名簿（NotionのCSV） ---------- */
+  var memberState = null;
+  var ENROLLED = ['在籍中', '退会予定', '移籍予定'];
+  function headIndex(head, names) {
+    for (var i = 0; i < head.length; i++) { var h = nospace(head[i]).replace(/^\uFEFF/, ''); if (names.some(function (n) { return h === n; })) return i; }
+    for (var j = 0; j < head.length; j++) { var h2 = nospace(head[j]); if (names.some(function (n) { return h2.indexOf(n) >= 0; })) return j; }
+    return -1;
+  }
+  function parseMembers(text) {
+    var rows = parseCSVAll(text); if (rows.length < 2) return null;
+    var head = rows[0];
+    var ix = {
+      name: headIndex(head, ['氏名', '名前', 'メンバー名']), kana: headIndex(head, ['ふりがな', 'フリガナ', 'よみがな', 'よみ']),
+      category: headIndex(head, ['カテゴリー', 'カテゴリ']), han: headIndex(head, ['班番号', '班']), num: headIndex(head, ['メンバー番号', '番号']),
+      status: headIndex(head, ['在籍状況', 'ステータス']), phone: headIndex(head, ['電話番号', '電話', '携帯']), roles: headIndex(head, ['現役職', '役職'])
+    };
+    if (ix.name < 0) return null;
+    var list = [], skipped = 0;
+    rows.slice(1).forEach(function (r) {
+      var name = (r[ix.name] || '').trim(); if (!name) return;
+      var st = ix.status >= 0 ? nospace(r[ix.status]) : '在籍中';
+      if (ENROLLED.indexOf(st) < 0) { skipped++; return; }
+      var roles = ix.roles >= 0 ? MEMBER_ROLES.filter(function (x) { return (r[ix.roles] || '').indexOf(x) >= 0; }) : [];
+      list.push({ name: name, kana: ix.kana >= 0 ? half(r[ix.kana]).replace(/\s+/g, ' ').trim() : '', category: ix.category >= 0 ? (r[ix.category] || '').trim() : '',
+        han: ix.han >= 0 ? half(r[ix.han]).toUpperCase() : '', num: ix.num >= 0 ? half(r[ix.num]) : '', phone: ix.phone >= 0 ? (r[ix.phone] || '').trim() : '', roles: roles });
+    });
+    return { list: list, skipped: skipped, cols: Object.keys(ix).filter(function (k) { return ix[k] >= 0; }) };
+  }
+  function parseCSVAll(text) {
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+  }
+  var COL_LABEL = { name: '氏名', kana: 'ふりがな', category: 'カテゴリー', han: '班', num: 'メンバー番号', status: '在籍状況', phone: '電話番号', roles: '役職' };
+  function memberImportPanel() {
+    var body = '<p class="note">NotionのメンバーDBを「CSVで書き出す」したファイルを入れます。氏名・ふりがな・カテゴリー・班・在籍状況・役職の列があれば読みます（ない列は空のまま）。在籍中・退会予定・移籍予定の人を在籍数に数えます。<br>入れ直すと名簿を入れ替えます。アプリで付けた役（ビジホス・グリーター）・ふりがな・班は、同じ名前の人に引き継ぎます。</p>' +
+      '<label class="dropzone" id="memDrop">' + ic('users') + ' 名簿のCSVを選ぶ（またはここに置く）<input type="file" id="memFile" accept=".csv,text/csv" hidden></label>';
+    if (memberState) {
+      var ms = memberState;
+      body += '<ul class="diff-list"><li>在籍：' + ms.list.length + '名</li>' + (ms.skipped ? '<li>退会・移籍などで外す：' + ms.skipped + '名</li>' : '') +
+        '<li>読めた列：' + ms.cols.map(function (k) { return COL_LABEL[k]; }).join('・') + '</li></ul>' +
+        '<button class="btn primary" id="applyMembers" type="button">' + ic('users') + 'この名簿にする</button>';
+    } else if (data.mine && data.members.length) {
+      body += '<p class="note">今の名簿：在籍' + data.memberTotal + '名。役・ふりがな・班は「設定 → メンバー」で直せます。</p>';
+    }
+    return panel('members', 'メンバー名簿を取り込む', null, body);
+  }
+  function applyMembers() {
+    startMine();
+    var old = {}; data.members.forEach(function (m) { old[nospace(m.name)] = m; });
+    data.members = memberState.list.map(function (n, i) {
+      var o = old[nospace(n.name)] || {};
+      var roles = (o.roles || []).slice(); n.roles.forEach(function (r) { if (roles.indexOf(r) < 0) roles.push(r); });
+      return { id: o.id || ('mb-' + nospace(n.name)), num: n.num || o.num || '', name: n.name, kana: n.kana || o.kana || '', category: n.category || o.category || '',
+        han: n.han || o.han || '', phone: n.phone || o.phone || '', roles: roles };
+    });
+    data.memberTotal = data.members.length;
+    // 在籍数が0のまま固まっていた回は、固定を外して今の人数で数え直す
+    data.meetings.forEach(function (m) { if (m.memberFixed && m.memberFixed !== 'manual' && !+m.memberTotal) { m.memberFixed = ''; m.memberTotal = ''; } });
+    relink(); freezeMembers();
+    var n = data.members.length; memberState = null; save(); render();
+    toast('名簿を入れました（在籍' + n + '名）。この端末に保存しました');
+  }
+  function readMemberFile(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var r = parseMembers(decodeText(fr.result));
+      if (!r || !r.list.length) { toast('名簿として読める行がありませんでした（1行目に「氏名」の列が要ります）'); return; }
+      memberState = r; render();
+    };
+    fr.readAsArrayBuffer(file);
+  }
+
+  /* ---------- この端末のデータ（バックアップ・消す） ---------- */
+  function minePanel() {
+    var body = '<p class="note">データはこの端末のブラウザにだけあります。ほかの端末で使うときは、ここで書き出したファイルを向こうで読み込みます（ファイルにはビジターの個人情報が入るので、扱いに気をつけてください）。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mineExport" type="button">' + ic('copy') + 'バックアップを書き出す</button>' +
+      '<label class="btn" style="cursor:pointer">' + ic('upload') + 'バックアップを読み込む<input type="file" id="mineImport" accept=".json,application/json" hidden></label>' +
+      '<button class="btn" id="mineClear" type="button">' + ic('undo') + 'この端末のデータを消してデモに戻す</button></div>';
+    return panel('mine', 'この端末のデータ', null, body);
+  }
+  function exportMine() {
+    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vhboard-backup-' + todayIso() + '.json';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function importMine(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try { var d = JSON.parse(decodeText(fr.result)); if (!d || !d.entries || !d.members) throw 0; d.mine = true; d.imported = false; data = d; save(); render(); toast('バックアップを読み込みました'); }
+      catch (e) { toast('ビジホスボードのバックアップとして読めませんでした'); }
+    };
+    fr.readAsArrayBuffer(file);
+  }
+
   function readFile(file) {
     var fr = new FileReader();
     fr.onload = function () {
       var buf = fr.result, text;
-      try { text = new TextDecoder('shift_jis', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('utf-8').decode(buf); }
+      text = decodeText(buf);
       var rows = parseCSV(text).filter(function (r) { return /^\d+$/.test(String(r[0]).trim()) && /\d{4}\/\d{1,2}\/\d{1,2}/.test(r[2]) && !/サンプル/.test(r[3] || ''); }); // 「サンプル（消さないで！）」の行は除く
       if (!rows.length) { toast('読み取れる行がありませんでした'); return; }
       var byDate = {};
@@ -1490,6 +1645,21 @@
     var t = $('#refTue'); if (t) t.onclick = function () { busy(t, '取り直し中…', 800, function () { applyRefresh('tue'); openMeetingPage('mt-1209', 'list'); render(); toast('火曜16:00の内容にしました。ここを基準に、変わったところをお知らせします'); }); };
     var w = $('#refWed'); if (w) w.onclick = function () { busy(w, '取り直し中…', 800, function () { applyRefresh('wed'); openMeetingPage('mt-1209', 'list'); render(); toast('水曜4:30の内容にしました。変わったところを上に出しています'); }); };
     var r = $('#resetDemo'); if (r) r.onclick = function () { busy(r, '戻しています…', 500, function () { data = fresh(); importState = null; save(); render(); toast('デモデータに戻しました'); }); };
+    var mf = $('#memFile'), md = $('#memDrop');
+    if (mf) {
+      mf.onchange = function () { if (mf.files[0]) readMemberFile(mf.files[0]); };
+      md.addEventListener('dragover', function (ev) { ev.preventDefault(); md.classList.add('drag'); });
+      md.addEventListener('dragleave', function () { md.classList.remove('drag'); });
+      md.addEventListener('drop', function (ev) { ev.preventDefault(); md.classList.remove('drag'); if (ev.dataTransfer.files[0]) readMemberFile(ev.dataTransfer.files[0]); });
+    }
+    var am = $('#applyMembers'); if (am) am.onclick = function () { busy(am, '入れています…', 500, applyMembers); };
+    var ex = $('#mineExport'); if (ex) ex.onclick = exportMine;
+    var mi = $('#mineImport'); if (mi) mi.onchange = function () { if (mi.files[0]) importMine(mi.files[0]); };
+    var mc = $('#mineClear'); if (mc) mc.onclick = function () {
+      if (!confirm('この端末に保存したビジター・名簿・原稿をすべて消して、デモに戻します。よろしいですか？（バックアップを書き出していない分は戻せません）')) return;
+      try { localStorage.removeItem(MINE_KEY); } catch (e) { }
+      data = fresh(); importState = null; memberState = null; save(); render(); toast('この端末のデータを消して、デモに戻しました');
+    };
   };
 
   /* ---------- 設定（機能ごとに選んで中に入る） ---------- */
@@ -1526,6 +1696,21 @@
     if (k === 'sched') {
       return '<p class="note">時刻（6:10 など）から始まる行は青、※は赤で表示します。</p><div class="field"><textarea data-sched rows="9" class="inp"' + dis + '>' + esc(data.settings.schedule) + '</textarea></div>';
     }
+    if (k === 'members' && data.mine) {
+      if (!data.members.length) return '<p class="note">名簿がまだ入っていません。「取り込み」の「メンバー名簿を取り込む」から入れてください。</p>';
+      var q = (data.memFilter || '').trim();
+      var list = data.members.filter(function (m) { return !q || nospace(m.name + (m.kana || '') + (m.category || '') + (m.han || '')).indexOf(nospace(q)) >= 0; });
+      var rr = ['ビジホス', 'グリーター'];
+      return '<p class="note">在籍' + data.memberTotal + '名。担当決めの候補には「ビジホス」「グリーター」に印を付けた人が出ます（サイボウズで担当ビジホスになっている人には自動で付きます）。ふりがなは読み上げの「○○さんご紹介」に使います。</p>' +
+        '<div class="field"><input type="search" id="memFilter" class="inp" placeholder="名前・ふりがな・カテゴリー・班で探す" value="' + esc(q) + '"></div>' +
+        '<div class="table-scroll"><table class="matrix mem-table"><thead><tr><th>氏名</th><th>ふりがな</th><th>班</th>' + rr.map(function (r) { return '<th>' + r + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        list.map(function (m) {
+          return '<tr><td style="text-align:left;white-space:nowrap">' + esc(m.name) + '<br><small style="color:var(--muted)">' + esc(m.category || '') + '</small></td>' +
+            '<td><input class="inp" data-mk="' + esc(m.id) + '|kana" value="' + esc(m.kana || '') + '"' + dis + ' style="min-width:120px"></td>' +
+            '<td><input class="inp" data-mk="' + esc(m.id) + '|han" value="' + esc(m.han || '') + '"' + dis + ' style="width:64px"></td>' +
+            rr.map(function (r) { return '<td><input type="checkbox" data-mr="' + esc(m.id) + '|' + r + '"' + (hasRole(m, r) ? ' checked' : '') + dis + ' aria-label="' + esc(m.name) + '：' + r + '"></td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }
     if (k === 'members') {
       return '<div class="field"><label>在籍メンバー数</label><input type="number" id="memberTotal" class="inp" style="max-width:200px" value="' + data.memberTotal + '"' + dis + '><p class="note">本番ではメンバーDBの在籍中の人数を数えます。</p></div>' +
         '<div class="field"><span class="lbl">メンバーDBとのつなぎ</span><div class="detail-text">本番では、メンバーDBの項目を読み取り、足りない項目（役職・ログイン用メールなど）を一覧で見せて、確認してから足します。既存の項目やデータは変えません。</div></div>';
@@ -1555,6 +1740,9 @@
     $$('[data-tpl]').forEach(function (t) { t.oninput = function () { data.settings.templates[t.dataset.tpl] = t.value; save(); }; });
     var s = $('[data-sched]'); if (s) s.oninput = function () { data.settings.schedule = s.value; save(); };
     var mt = $('#memberTotal'); if (mt) mt.oninput = function () { data.memberTotal = parseInt(mt.value, 10) || 0; save(); };
+    $$('[data-mk]').forEach(function (inp) { inp.onchange = function () { var p = inp.dataset.mk.split('|'), m = member(p[0]); if (!m) return; m[p[1]] = p[1] === 'han' ? half(inp.value).toUpperCase() : inp.value.trim(); save(); }; });
+    $$('[data-mr]').forEach(function (c) { c.onchange = function () { var p = c.dataset.mr.split('|'), m = member(p[0]); if (!m) return; m.roles = m.roles || []; var i = m.roles.indexOf(p[1]); if (c.checked && i < 0) m.roles.push(p[1]); if (!c.checked && i >= 0) m.roles.splice(i, 1); save(); }; });
+    var mf = $('#memFilter'); if (mf) mf.oninput = function () { data.memFilter = mf.value; clearTimeout(mf._t); mf._t = setTimeout(function () { render(); var m2 = $('#memFilter'); m2.focus(); m2.setSelectionRange(m2.value.length, m2.value.length); }, 250); };
   };
 
   /* PCのサイドバー：設定を押すと、上に機能の一覧を出す */
@@ -1579,7 +1767,6 @@
 
   /* ---------- 起動 ---------- */
   function init() {
-    data.entries.forEach(function (e) { if (e.imported && data.imported) { } });
     $('#brand').onclick = function () { location.reload(); };
     $('.topbar').addEventListener('click', function (ev) { if (ev.target === ev.currentTarget || ev.target.classList.contains('top-controls')) location.reload(); }); // ヘッダーの何もないところで読み直す
     $('#roleSelect').onchange = function (ev) { data.role = ev.target.value; save(); render(); toast('「' + data.role + '」として見ています'); };
@@ -1594,7 +1781,7 @@
     $$('[data-ic]').forEach(function (el) { el.outerHTML = ic(el.dataset.ic); });
     addEventListener('resize', moveInk);
     bindSheet(); bindMeetingSheet(); bindSwipe(); freezeMembers();
-    if (!data.scripts) {
+    if (!data.scripts && !data.mine) {
       data.scripts = {};
       data.meetings.forEach(function (m) { if (m.date < todayIso() && entriesOf(m.id).length) saveScript(m.id, '当日の原稿', m.date + 'T04:30:00'); });
       save();
