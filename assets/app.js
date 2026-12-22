@@ -51,6 +51,7 @@
   /* ---------- 小さな道具 ---------- */
   var ICONS = {
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
@@ -983,6 +984,46 @@
       '</div></article>';
   }
 
+  /* 参加者の区分ごとの検索・絞り込み（この端末の画面だけ。保存はしない） */
+  var listFilter = {};
+  function filterOn(f) { return !!(f && (f.name || f.sponsor || f.q)); }
+  function filterLabel(f) {
+    var p = []; if (f.name) p.push('名前「' + f.name + '」'); if (f.sponsor) p.push('紹介者「' + f.sponsor + '」'); if (f.q) p.push('「' + f.q + '」');
+    return p.join('・') + 'で絞り込み中';
+  }
+  function hasText(hay, needle) { return nospace(hay).toLowerCase().indexOf(nospace(needle).toLowerCase()) >= 0; }
+  function matchFilter(e, f) {
+    if (f.name && !hasText((e.name || '') + (e.kana || ''), f.name)) return false;
+    var sp = e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || '');
+    var spm = memberByName(sp);
+    if (f.sponsor && !hasText(sp + (spm && spm.kana ? spm.kana : ''), f.sponsor)) return false;
+    if (f.q) {
+      var all = [e.num, e.type, e.name, e.kana, e.category, e.company, e.chapter, e.region, sp, memberName(e.host, e.hostName), memberName(e.greeter), e.han, zoomName(e), e.tempPre,
+        canSee('contact') ? e.phone : '', canSee('contact') ? e.email : '', canSee('detail') ? e.detail : ''].join(' ');
+      if (!hasText(all, f.q)) return false;
+    }
+    return true;
+  }
+  function openFilter(group) {
+    var f = listFilter[group] || {};
+    var h = '<form class="form" id="lgFilterForm" autocomplete="off">' +
+      '<div class="field"><label for="lfName">名前で絞り込む</label><div class="inp-icon">' + ic('search') + '<input type="search" class="inp" id="lfName" value="' + esc(f.name || '') + '" placeholder="名前・ふりがなを入れる"></div></div>' +
+      '<div class="field"><label for="lfSponsor">紹介者で絞り込む</label><div class="inp-icon">' + ic('user') + '<input type="search" class="inp" id="lfSponsor" value="' + esc(f.sponsor || '') + '" placeholder="紹介者の名前を入れる" list="lfSponsors"></div>' +
+      '<datalist id="lfSponsors">' + data.members.map(function (m) { return '<option value="' + esc(m.name) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field"><label for="lfQ">フリーワードで絞り込む</label><div class="inp-icon">' + ic('search') + '<input type="search" class="inp" id="lfQ" value="' + esc(f.q || '') + '" placeholder="カテゴリー・会社名・番号・担当など、何でも"></div></div>' +
+      '<div class="form-actions filter-actions"><button class="btn" type="button" id="lfClear">条件を消す</button><button class="btn primary" type="submit">この条件で表示</button></div></form>';
+    openSheet(group + 'の検索・絞り込み', h, function (body) {
+      var fm = $('#lgFilterForm', body);
+      setTimeout(function () { var n = $('#lfName', body); if (n) n.focus(); }, 250);
+      fm.onsubmit = function (ev) {
+        ev.preventDefault();
+        listFilter[group] = { name: $('#lfName', body).value.trim(), sponsor: $('#lfSponsor', body).value.trim(), q: $('#lfQ', body).value.trim() };
+        closeSheet(); openGroup(group); render();
+      };
+      $('#lfClear', body).onclick = function () { delete listFilter[group]; closeSheet(); render(); };
+    });
+  }
+  function openGroup(group) { var st = panelState(); if (st['lg-' + group] === 'closed') { st['lg-' + group] = 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); } }
   function renderList() {
     var mid = data.currentMeetingId, mt = meeting(), list = entriesOf(mid).slice().sort(numSort);
     var d = diffs(mid), c = counts(mid);
@@ -1013,13 +1054,16 @@
     var body = groups.map(function (g) {
         if (g.name === 'キャンセル' && !g.list.length) return '';
         var k = 'lg-' + g.name, closed = gst[k] ? gst[k] === 'closed' : g.name === 'キャンセル';
-        var tools = (g.name === 'ビジター' ? vh : '') + (g.type ? '<button class="btn small primary" type="button" data-add="' + g.type + '">' + ic('plus') + '追加</button>' : '');
+        var f = listFilter[g.name], on = filterOn(f), shown = on ? g.list.filter(function (e) { return matchFilter(e, f); }) : g.list;
+        var tools = '<button class="lg-search' + (on ? ' on' : '') + '" type="button" data-lgsearch="' + g.name + '" aria-label="' + g.name + 'を検索・絞り込み" title="検索・絞り込み">' + ic('search') + '</button>' +
+          (g.name === 'ビジター' ? vh : '') + (g.type ? '<button class="btn small primary" type="button" data-add="' + g.type + '">' + ic('plus') + '追加</button>' : '');
         return '<div class="lgroup' + (closed ? ' closed' : '') + '" data-lg="' + g.name + '">' +
           '<div class="lg-head"><button class="lg-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + g.name + 'を' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
           '<span class="lg-icon tone-' + g.tone + '">' + ic(g.icon) + '</span>' +
           '<h3 class="lg-name">' + g.name + '（' + g.list.length + '名）</h3>' +
           (tools ? '<div class="lg-tools">' + tools + '</div>' : '') + '</div>' +
-          '<div class="cards lg-body">' + (g.list.length ? g.list.map(function (e) { return cardHtml(e, d[e.id]); }).join('') : '<div class="empty">まだいません。</div>') + '</div></div>';
+          (on ? '<div class="lg-filter">' + ic('search') + '<span>' + esc(filterLabel(f)) + '：' + shown.length + '名</span><button type="button" class="linkish" data-lgclear="' + g.name + '">条件を消す</button></div>' : '') +
+          '<div class="cards lg-body">' + (shown.length ? shown.map(function (e) { return cardHtml(e, d[e.id]); }).join('') : '<div class="empty">' + (on ? '条件に合う人はいません。' : 'まだいません。') + '</div>') + '</div></div>';
       }).join('');
     h += '<section class="panel plist" data-panel="list">' + body + '</section>';
     return h;
@@ -1032,6 +1076,8 @@
     };
     $$('[data-cedit-check]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openEntry(b.dataset.ceditCheck, 'kana'); }; });
     $$('[data-add]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openEntry(null, null, b.dataset.add); }; });
+    $$('[data-lgsearch]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openFilter(b.dataset.lgsearch); }; });
+    $$('[data-lgclear]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); delete listFilter[b.dataset.lgclear]; render(); }; });
     // ビジター・ゲスト・代理・キャンセルのまとまりごとに開け閉め（見出しのどこを押してもよい）
     $$('.lg-head').forEach(function (hd) {
       hd.onclick = function (ev) {

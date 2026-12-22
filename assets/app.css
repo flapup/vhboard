@@ -724,3 +724,16 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 
 /* 読み上げ原稿：ふりがなが未確認の人に赤いタグ */
 .tag-unconfirmed { display: inline-block; margin-left: 10px; padding: 1px 8px; border-radius: 4px; background: #D44C47; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.6; vertical-align: middle; }
+
+/* 区分の見出しの虫眼鏡（角丸の四角）と、絞り込み中の帯、検索・絞り込みの画面 */
+.lg-search { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #E3E2E0; border-radius: 12px; background: #fff; color: #37352F; cursor: pointer; padding: 0; }
+.lg-search:hover { background: #F7F7F5; }
+.lg-search.on { border-color: #D9730D; color: #D9730D; background: #FBF3EA; }
+.lg-search svg.ic { width: 20px; height: 20px; }
+.lg-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 12px; padding: 8px 12px; background: #FBF3EA; border-radius: 10px; color: #8A4A0B; font-size: 13px; }
+.lg-filter svg.ic { width: 16px; height: 16px; }
+.lg-filter .linkish { margin-left: auto; }
+.inp-icon { position: relative; }
+.inp-icon > svg.ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--sub); pointer-events: none; }
+.inp-icon > .inp { padding-left: 40px; }
+.filter-actions { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
