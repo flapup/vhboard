@@ -351,7 +351,7 @@
     return data.entries.filter(function (o) {
       if (o === e || o.meetingId === e.meetingId) return false;
       var om = meeting(o.meetingId); if (!om || om.date >= mt.date) return false;
-      return (ph && ph.length >= 9 && digits(o.phone) === ph) || (em && em !== 'aaa' && String(o.email || '').trim().toLowerCase() === em);
+      return (ph && ph.length >= 9 && digits(o.phone) === ph) || (/@/.test(em) && String(o.email || '').trim().toLowerCase() === em);
     }).map(function (o) { return meeting(o.meetingId).date; }).sort();
   }
 
@@ -1098,7 +1098,7 @@
       row('担当ビジホス', esc(host || '未定')) +
       row('担当グリーター', esc(greeter || '未定')) +
       row('Zoomの表示名', '<span class="dt-zoom">' + esc(zn) + '</span> <button class="btn small" type="button" id="dtZoomCopy">' + ic('copy') + 'コピー</button>') +
-      (canSee('contact') ? row('電話番号', e.phone ? '<a href="tel:' + esc(String(e.phone).replace(/[^0-9+]/g, '')) + '">' + esc(e.phone) + '</a>' : '') + row('メール', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '') : '') +
+      (canSee('contact') ? row('電話番号', e.phone ? (String(e.phone).replace(/[^0-9]/g, '').length >= 9 ? '<a href="tel:' + esc(String(e.phone).replace(/[^0-9+]/g, '')) + '">' + esc(e.phone) + '</a>' : esc(e.phone)) : '') + row('メール', e.email ? (/@/.test(e.email) ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : esc(e.email)) : '') : '') +
       (canSee('tempPre') ? row('事前の温度感', esc(e.tempPre || '')) : '') +
       '</dl>' +
       (canSee('contact') ? '' : lock('電話番号・メール')) +
@@ -1143,7 +1143,7 @@
       '<button class="btn small" type="button" id="zoomCopy">' + ic('copy') + 'コピー</button>' +
       '<button class="btn small" type="button" id="zoomAuto"' + (e.zoomManual || dr.zoom != null ? '' : ' hidden') + '>自動に戻す</button></div>' +
       '<p class="note" style="margin:4px 0 0">番号・班・名前・カテゴリーから自動で作ります。直すと、その名前がグリーター資料にも出ます。</p></div>' +
-      (canSee('contact') ? '<div class="two"><div class="field"><label>電話番号</label><input type="tel" name="phone" value="' + esc(v('phone')) + '"></div><div class="field"><label>メール</label><input type="email" name="email" value="' + esc(v('email')) + '"></div></div>' : lockNote('電話番号・メール')) +
+      (canSee('contact') ? '<div class="two"><div class="field"><label>電話番号</label><input type="text" inputmode="tel" name="phone" value="' + esc(v('phone')) + '"></div><div class="field"><label>メール</label><input type="text" inputmode="email" name="email" value="' + esc(v('email')) + '"><p class="note" style="margin:4px 0 0">「あとで」などの文字でも保存できます。</p></div></div>' : lockNote('電話番号・メール')) +
       (canSee('tempPre') ? '<div class="field"><label>事前の温度感</label><select name="tempPre">' + opt(['A', 'B', 'C', 'D', '-', '*'], v('tempPre'), '―') + '</select></div>' : lockNote('事前の温度感')) +
       (canSee('detail') ? '<div class="field"><label>①〜⑩・ビジホス記入欄</label><textarea name="detail" rows="6">' + esc(v('detail')) + '</textarea></div>' : lockNote('①〜⑩（家族構成など）')) +
       '<div class="form-actions"><button class="btn" type="button" id="entryCancel">閉じる</button><button class="btn primary" type="submit">保存</button></div></form>';
