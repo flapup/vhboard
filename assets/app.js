@@ -957,7 +957,7 @@
     var checkBody = checks.length ? checks.map(function (e) {
       var sp = memberByName(e.type === '代理' ? memberName(e.dairiFor) : e.sponsor);
       var why = []; if (!e.kana) why.push('ふりがな未入力'); else if (!e.kanaOk) why.push('ふりがな未確認'); if (!e.typeOk) why.push('区分未確認');
-      return '<div class="check-row"><div class="who"><b>' + esc(e.num || '代理') + ' ' + esc(e.name) + '</b>（' + esc(e.kana || 'ふりがななし') + '）<small>' + why.join('・') + '／紹介者：' + esc(sp ? sp.name : (e.sponsor || '―')) + '</small></div>' +
+      return '<div class="check-row"><div class="who"><button type="button" class="check-name" data-cedit-check="' + e.id + '" title="押すと編集できます"><b>' + esc(e.num || '代理') + ' ' + esc(e.name) + '</b>（' + esc(e.kana || 'ふりがななし') + '）' + ic('edit') + '</button><small>' + why.join('・') + '／紹介者：' + esc(sp ? sp.name : (e.sponsor || '―')) + '</small></div>' +
         (sp && sp.phone ? '<a class="tel" href="tel:' + esc(sp.phone) + '">' + ic('phone') + esc(sp.phone) + '</a>' : '<span class="note">紹介者の電話番号なし</span>') +
         '<button class="btn small" data-ok="' + e.id + '" type="button">' + ic('check') + '確認済みにする</button></div>';
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
@@ -995,6 +995,7 @@
     var fx = $('#fixVH'); if (fx) fx.onclick = function () {
       meeting().vhFixed = true; assignNumbers(); save(); render(); toast('VH番号を確定しました。このあとの追加は続きの番号、キャンセルは欠番になります');
     };
+    $$('[data-cedit-check]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openEntry(b.dataset.ceditCheck, 'kana'); }; });
     $$('[data-add]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openEntry(null, null, b.dataset.add); }; });
     // ビジター・ゲスト・代理・キャンセルのまとまりごとに開け閉め（見出しのどこを押してもよい）
     $$('.lg-head').forEach(function (hd) {
@@ -1154,6 +1155,7 @@
       var f = $('#entryForm', body);
       if (focus === 'num') setTimeout(function () { f.num.focus(); f.num.select(); }, 250);
       if (focus === 'name') setTimeout(function () { var nf = f.querySelector('[name=name]'); nf.focus(); nf.select(); }, 250);
+      if (focus === 'kana') setTimeout(function () { var kf = f.querySelector('[name=kana]'); kf.focus(); kf.select(); }, 250);
       var zi = $('#zoomInput', body), zAuto = $('#zoomAuto', body), zMode = $('#zoomMode', body);
       var zoomEdited = !!e.zoomManual || dr.zoom != null;
       function autoNow() { var tmp = Object.assign({}, e, dr); delete tmp.zoomManual; return zoomAuto(tmp); }
@@ -1229,6 +1231,7 @@
   var sheetState = { onClose: null };
   function openSheet(title, html, mount) {
     var s = $('#sheet'), bd = $('#sheetBackdrop');
+    clearTimeout(sheetHideTimer); sheetHideTimer = null; // 直前に閉じかけていても、こちらを開いたままにする
     $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
     $('#sheetExpand').innerHTML = ic('expand'); $('#sheetClose').innerHTML = ic('x');
     s.classList.remove('full'); s.style.transform = '';
@@ -1236,10 +1239,12 @@
     requestAnimationFrame(function () { s.classList.add('show'); bd.classList.add('show'); });
     mount && mount($('#sheetBody'));
   }
+  var sheetHideTimer = null;
   function closeSheet(instant) {
     var s = $('#sheet'), bd = $('#sheetBackdrop');
     s.classList.remove('show'); bd.classList.remove('show'); s.style.transform = '';
-    setTimeout(function () { s.hidden = true; bd.hidden = true; }, instant ? 0 : 220);
+    clearTimeout(sheetHideTimer);
+    sheetHideTimer = setTimeout(function () { sheetHideTimer = null; s.hidden = true; bd.hidden = true; }, instant ? 0 : 220);
   }
   function bindSheet() {
     var s = $('#sheet');
