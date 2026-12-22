@@ -747,3 +747,8 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .sub-wrap > .subtabs button[aria-selected="true"] .sub-count, .sub-wrap > .subtabs button.hover .sub-count { background: rgba(255,255,255,.16); color: #fff; }
 .sub-wrap > .subtabs:has(button.hover) button[aria-selected="true"]:not(.hover) .sub-count { background: #EFEFED; color: #6B6A66; }
 @media (max-width: 600px) { .sub-wrap > .subtabs button { font-size: 13px; padding: 7px 3px; } .sub-count { min-width: 22px; padding: 0 6px; font-size: 11px; } }
+
+/* 確認が要る人：パネル全体を薄い黄色に */
+.pcard[data-panel="checks"] { background: #FFFBE8; box-shadow: 0 0 0 1px #F3E7B3; }
+.pcard[data-panel="checks"] .check-row { border-top-color: #EFE3B0; }
+.pcard[data-panel="checks"] .check-name:hover { background: #F7EDC4; }

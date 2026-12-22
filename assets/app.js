@@ -418,7 +418,11 @@
     var cls = e.type === 'ビジター' ? 't-visitor' : e.type === '代理' ? 't-dairi' : e.type === '他チャプター' ? 't-ge' : 't-guest';
     return '<span class="tag ' + cls + '">' + esc(e.type) + '</span>';
   }
-  function needsCheck(e) { return !e.cancel && (!e.kana || !e.kanaOk || !e.typeOk); }
+  /* ふりがな欄に「確認」「要確認」「?」などの書き込みだけがあるときは、ふりがなが無いものとして扱う */
+  function realKana(e) { var k = String(e.kana || '').trim(); return /^(要?確認|未確認|確認中|不明|未定|[?？]+|[-－ー―]+)$/.test(k) ? '' : k; }
+  /* 同じ定例会で、キャンセルでない人どうしの番号が重なっている */
+  function dupNum(e) { if (e.cancel || !e.num || e.type !== 'ビジター') return false; return entriesOf(e.meetingId).some(function (o) { return o !== e && !o.cancel && o.num === e.num; }); }
+  function needsCheck(e) { return !e.cancel && (!realKana(e) || !e.kanaOk || !e.typeOk || dupNum(e)); }
 
   function absentIds(mid) {
     var mt = meeting(mid) || {}, att = data.attendance[mid || data.currentMeetingId] || { absent: [] };
@@ -973,8 +977,9 @@
     else if (d) tags.push('<span class="tag t-new">変更あり</span>');
     if (!e.cancel && (!e.kana || !e.kanaOk)) tags.push('<span class="tag t-warn">' + ic('alert') + 'ふりがな未確認</span>');
     if (!e.cancel && !e.typeOk) tags.push('<span class="tag t-warn">区分未確認</span>');
+    if (dupNum(e)) tags.push('<span class="tag t-warn">' + ic('alert') + '番号が重なっています</span>');
     if (rv.length) tags.push('<span class="tag t-revisit">再訪（' + rv.map(fmtDate).join('・') + '）</span>');
-    var kana = e.kana ? (d && d.fields && d.fields.indexOf('kana') >= 0 ? '<mark>' + esc(e.kana) + '</mark>' : esc(e.kana)) : '<span style="color:var(--red)">ふりがな未入力</span>';
+    var kana = realKana(e) ? (d && d.fields && d.fields.indexOf('kana') >= 0 ? '<mark>' + esc(e.kana) + '</mark>' : esc(e.kana)) : '<span style="color:var(--red)">ふりがな未入力' + (e.kana ? '（「' + esc(e.kana) + '」）' : '') + '</span>';
     return '<article class="card' + (e.cancel ? ' cancel' : '') + (d ? ' changed' : '') + '" data-id="' + e.id + '">' +
       '<div class="row1"><span class="num">' + esc(e.num || (e.type === '代理' ? '代理' : '―')) + (e.numManual ? '<small title="手で直した番号"> *</small>' : '') + '</span>' +
       '<span class="name">' + esc(e.name) + '</span><span class="kana">' + kana + '</span>' + tags.join('') +
@@ -1036,7 +1041,7 @@
     var h = noticeHtml(mid);
     var checkBody = checks.length ? checks.map(function (e) {
       var sp = memberByName(e.type === '代理' ? memberName(e.dairiFor) : e.sponsor);
-      var why = []; if (!e.kana) why.push('ふりがな未入力'); else if (!e.kanaOk) why.push('ふりがな未確認'); if (!e.typeOk) why.push('区分未確認');
+      var why = []; if (!realKana(e)) why.push(e.kana ? 'ふりがな欄が「' + e.kana + '」のまま' : 'ふりがな未入力'); else if (!e.kanaOk) why.push('ふりがな未確認'); if (!e.typeOk) why.push('区分未確認'); if (dupNum(e)) why.push('番号が重なっている（≡の「番号を手で直す」で直せます）');
       return '<div class="check-row"><div class="who"><button type="button" class="check-name" data-cedit-check="' + e.id + '" title="押すと編集できます"><b>' + esc(e.num || '代理') + ' ' + esc(e.name) + '</b>（' + esc(e.kana || 'ふりがななし') + '）' + ic('edit') + '</button><small>' + why.join('・') + '／紹介者：' + esc(sp ? sp.name : (e.sponsor || '―')) + '</small></div>' +
         (sp && sp.phone ? '<a class="tel" href="tel:' + esc(sp.phone) + '">' + ic('phone') + esc(sp.phone) + '</a>' : '<span class="note">紹介者の電話番号なし</span>') +
         '<button class="btn small" data-ok="' + e.id + '" type="button">' + ic('check') + '確認済みにする</button></div>';
@@ -1364,8 +1369,8 @@
     var c = counts(mid);
     var B = [];
     function changed(e, f) { var x = d[e.id]; return x && (x.kind === 'new' || (x.fields && x.fields.indexOf(f) >= 0)); }
-    function kanaOf(e) { return e.kana || '（ふりがな未入力：' + e.name + '）'; }
-    function warn(e) { return (!e.kana || !e.kanaOk) ? '未確認' : ''; }
+    function kanaOf(e) { return realKana(e) || '（ふりがな未入力：' + e.name + '）'; }
+    function warn(e) { return (!realKana(e) || !e.kanaOk) ? '未確認' : ''; }
 
     B.push({ k: 'head', sec: 'open', t: 'あいさつ' });
     B.push({ k: 'p', t: t.open.replace('{チャプター}', CFG.chapterReading || CFG.chapterName || '') });
@@ -1516,8 +1521,12 @@
     'table.counts td b{font-size:12.5pt;color:#37352F;margin-left:4px}' +
     'table.counts td.total{background:#37352F;color:#fff;border-color:#37352F}table.counts td.total b{color:#fff}';
   function printBody(B) {
-    var out = '', rows = [];
-    function flush() { if (rows.length) { out += '<div class="people' + (rows.length > 10 ? ' two' : '') + '">' + rows.join('') + '</div>'; rows = []; } }
+    var out = '', rows = [], firstLong = false;
+    function flush() {
+      if (!rows.length) return;
+      if (rows.length > 10 && firstLong) { out += '<div class="people lead-row">' + rows[0] + '</div>'; rows = rows.slice(1); }
+      out += '<div class="people' + (rows.length > 10 ? ' two' : '') + '">' + rows.join('') + '</div>'; rows = []; firstLong = false;
+    }
     B.forEach(function (b) {
       if (b.k !== 'person') flush();
       if (b.k === 'head') out += (out ? '</section>' : '') + '<section class="sec"><h2>' + esc(b.t) + '</h2>';
@@ -1528,7 +1537,8 @@
         out += '<table class="counts"><tr>' + cell('ビジター', c.visitor) + cell('ゲスト', c.guest) + cell('代理', c.dairi) + cell('メンバー', c.member) + cell('総勢', c.total, 'total') + '</tr></table>' +
           '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
       }
-      else if (b.k === 'person') rows.push('<div class="prow"><span class="no">' + esc(b.num || '') + '</span>' + (b.sub ? '<span class="lead">' + esc(b.sub) + '</span>' : '') +
+      else if (b.k === 'person' && !rows.length) firstLong = String(b.who || '').length > 18;
+      if (b.k === 'person') rows.push('<div class="prow"><span class="no">' + esc(b.num || '') + '</span>' + (b.sub ? '<span class="lead">' + esc(b.sub) + '</span>' : '') +
         '<span class="who' + (String(b.who || '').length <= 18 ? ' nw' : '') + '">' + esc(b.who).replace(/([^\s\u3000]+)[\s\u3000]+様/g, '<span class="nw">$1\u3000様</span>') + (b.memo ? '<span class="memo">' + esc(b.memo) + '</span>' : '') + '</span></div>');
     });
     flush();
