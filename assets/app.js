@@ -7,7 +7,7 @@
   var DEMO = window.VHB_DEMO;
   var STORE_KEY = 'vhboard-demo-v3';
   var MINE_KEY = 'vhboard-mine-v1'; // 自分用（本物のデータ）。この端末のブラウザにだけ保存し、どこにも送らない
-  var CONN_KEY = 'vhboard-notion'; // Notionとのつなぎ（GASのURLと合言葉）。この端末にだけ置く
+  var CONN_KEY = 'vhboard-notion'; // Notionとのつなぎ（合言葉と、必要なら受け口のURL）。この端末にだけ置く
   var MEMBER_ROLES = ['ビジホス', 'グリーター', 'ビジホスリーダー', 'オープンネットワーカー', '三役'];
   var PANEL_KEY = 'vhboard-panels';
 
@@ -144,17 +144,21 @@
     if (data.mine && conn()) scheduleSync();
   }
 
-  /* ---------- Notionとのつなぎ（画面 → GAS → Notion） ---------- */
+  /* ---------- Notionとのつなぎ（画面 → Vercelの受け口 /api/notion → Notion） ---------- */
   var SYNC = { state: 'off', msg: '', timer: null, running: false, again: false, last: null };
-  function conn() { try { var c = JSON.parse(lsGet(CONN_KEY) || 'null'); return c && c.url && c.pass ? c : null; } catch (e) { return null; } }
+  /* Vercelで開いているときは、同じサイトの /api/notion が受け口になる（GitHub Pagesのデモにはない） */
+  function sameSiteApi() { return /github\.io$/.test(location.hostname) || location.protocol === 'file:' ? '' : new URL('api/notion', location.href).href; }
+  function conn() {
+    try { var c = JSON.parse(lsGet(CONN_KEY) || 'null'); if (!c || !c.pass) return null; var url = c.url || sameSiteApi(); return url ? { url: url, pass: c.pass, custom: !!c.url } : null; } catch (e) { return null; }
+  }
   function gas(body) {
     var c = conn(); if (!c) return Promise.reject(new Error('つながっていません'));
     body.pass = c.pass;
     return fetch(c.url, { method: 'POST', body: JSON.stringify(body) }) // text/plain で送り、事前確認（CORS）を出さない
-      .then(function (r) { return r.json(); })
-      .then(function (r) { if (!r.ok) throw new Error(GAS_ERR[r.error] || r.error || '失敗しました'); return r; });
+      .then(function (r) { if (!r.ok && r.status === 404) throw new Error('受け口が見つかりません。Vercelで開いているか確かめてください'); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(API_ERR[r.error] || r.error || '失敗しました'); return r; });
   }
-  var GAS_ERR = { passcode: '合言葉が違います', no_token: 'GASにNotionの鍵（NOTION_TOKEN）が入っていません', busy: 'ほかの保存が終わるのを待っています。少しあとでもう一度' };
+  var API_ERR = { passcode: '合言葉が違います', no_token: 'Notionの鍵（NOTION_TOKEN）が入っていません', busy: 'ほかの保存が終わるのを待っています。少しあとでもう一度' };
   function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; var b = $('#demoBand'); if (b) renderTop(); }
   function syncLabel() {
     if (!conn() || !data.mine) return '';
@@ -191,7 +195,7 @@
     if (!meetings.length && !entries.length && !del.length && !Object.keys(att).length && !app) { if (SYNC.state !== 'ok') setSync('ok'); return; }
     SYNC.running = true; setSync('saving');
     var ids = data.meetings.map(function (m) { return { id: m.id, date: m.date }; });
-    // 参加者が多いときは分けて送る（GASの時間切れを避ける）
+    // 参加者が多いときは分けて送る（受け口の時間切れを避ける）
     var parts = [], first = { op: 'sync', meetings: meetings, meetingIds: ids, entries: entries.slice(0, 30), deleteEntries: del, attendance: att, app: app };
     parts.push(first);
     for (var i = 30; i < entries.length; i += 30) parts.push({ op: 'sync', meetingIds: ids, entries: entries.slice(i, i + 30) });
@@ -209,7 +213,9 @@
   function loadFromNotion(opt) {
     opt = opt || {};
     setSync('loading');
+    var my = SYNC.loadSeq = (SYNC.loadSeq || 0) + 1; // 古い読み込みの返事は使わない
     return gas({ op: 'load' }).then(function (r) {
+      if (my !== SYNC.loadSeq) return;
       var hasData = (r.meetings && r.meetings.length) || (r.entries && r.entries.length) || (r.members && r.members.length);
       if (!hasData) {
         if (data.mine) { SYNC.last = null; setSync('saving'); runSync(); toast('Notionが空だったので、この端末のデータを送ります'); }
@@ -231,7 +237,7 @@
       if (opt.toast) toast('Notionから読み込みました（定例会' + data.meetings.length + '回・参加者' + data.entries.length + '名）');
       // 名簿から担当を探し直した分などがあれば送る
       scheduleSync();
-    }, function (err) { setSync('error', err.message); if (opt.toast) toast(err.message); });
+    }, function (err) { if (my !== SYNC.loadSeq) return; setSync('error', err.message); if (opt.toast) toast(err.message); });
   }
   /* 本物のCSVか名簿を初めて入れたとき、架空のデータを消して自分用に切り替える（設定とひな型は引き継ぐ） */
   function startMine() {
@@ -1863,7 +1869,7 @@
     { key: 'tpl', icon: 'mic', label: '読み上げのひな型', desc: 'オープンネットワーカーが読む決まった文章' },
     { key: 'sched', icon: 'door', label: 'グリーターのスケジュール', desc: 'グリーター資料の上に出す当日の流れ' },
     { key: 'members', icon: 'users', label: 'メンバー', desc: '在籍数とメンバーDBとのつなぎ' },
-    { key: 'notion', icon: 'refresh', label: 'Notionとのつなぎ', desc: 'GASを通してNotionに保存する' },
+    { key: 'notion', icon: 'refresh', label: 'Notionとのつなぎ', desc: '合言葉を入れてNotionに保存する' },
     { key: 'refresh', icon: 'refresh', label: '取り直しの時刻', desc: 'サイボウズ・公式LINEから取り直す時刻' }
   ];
   function settingDef(k) { return SETTINGS.find(function (x) { return x.key === k; }); }
@@ -1892,9 +1898,10 @@
       return '<p class="note">時刻（6:10 など）から始まる行は青、※は赤で表示します。</p><div class="field"><textarea data-sched rows="9" class="inp"' + dis + '>' + esc(data.settings.schedule) + '</textarea></div>';
     }
     if (k === 'notion') {
-      var c = conn() || {};
-      return '<p class="note">GAS（ウェブアプリ）のURLと合言葉を入れると、ビジターや定例会をNotionのKW-DBに保存し、開いたときにNotionから読み込みます。URLと合言葉はこの端末にだけ置きます。</p>' +
-        '<div class="form"><div class="field"><label>GASのURL</label><input type="url" id="connUrl" class="inp" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || '') + '"></div>' +
+      var c = conn() || {}, same = sameSiteApi();
+      return '<p class="note">合言葉を入れると、ビジターや定例会をNotionのKW-DBに保存し、開いたときにNotionから読み込みます。合言葉はこの端末にだけ置きます。</p>' +
+        (same ? '' : '<p class="note">ここはデモのページなので、Notionにはつなげません。Vercelのビジホスボードから開いてください。</p>') +
+        '<div class="form"><div class="field"><label>受け口のURL（ふだんは空のまま）</label><input type="url" id="connUrl" class="inp" placeholder="' + esc(same || 'https://…/api/notion') + '" value="' + esc(c.custom ? c.url : '') + '"></div>' +
         '<div class="field"><label>合言葉</label><input type="password" id="connPass" class="inp" autocomplete="off" value="' + esc(c.pass || '') + '"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="connGo">' + ic('refresh') + (conn() ? 'つなぎ直して読み込む' : 'つなぐ') + '</button>' +
         (conn() ? '<button class="btn" type="button" id="connPush">' + ic('upload') + '今すぐ全部を保存し直す</button><button class="btn" type="button" id="connOff">' + ic('x') + 'つなぎを外す</button>' : '') + '</div>' +
@@ -1920,7 +1927,7 @@
         '<div class="field"><span class="lbl">メンバーDBとのつなぎ</span><div class="detail-text">本番では、メンバーDBの項目を読み取り、足りない項目（役職・ログイン用メールなど）を一覧で見せて、確認してから足します。既存の項目やデータは変えません。</div></div>';
     }
     if (k === 'refresh') {
-      return '<div class="field"><span class="lbl">取り直しの時刻</span><div class="detail-text">前日 火曜 16:00／当日 水曜 4:30</div><p class="note">本番ではGASの時間トリガーで動きます。入口がサイボウズから公式LINEに変わっても、時刻はそのまま使えます。</p></div>';
+      return '<div class="field"><span class="lbl">取り直しの時刻</span><div class="detail-text">前日 火曜 16:00／当日 水曜 4:30</div><p class="note">本番ではVercelの決まった時刻の処理で動かします（まだ作っていません）。入口がサイボウズから公式LINEに変わっても、時刻はそのまま使えます。</p></div>';
     }
     return '';
   }
@@ -1948,7 +1955,8 @@
     $$('[data-mr]').forEach(function (c) { c.onchange = function () { var p = c.dataset.mr.split('|'), m = member(p[0]); if (!m) return; m.roles = m.roles || []; var i = m.roles.indexOf(p[1]); if (c.checked && i < 0) m.roles.push(p[1]); if (!c.checked && i >= 0) m.roles.splice(i, 1); save(); }; });
     var cg = $('#connGo'); if (cg) cg.onclick = function () {
       var url = $('#connUrl').value.trim(), pass = $('#connPass').value;
-      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('GASのウェブアプリのURL（https://script.google.com/…）を入れてください'); return; }
+      if (url && !/^https:\/\//.test(url)) { toast('受け口のURLは https:// から入れてください（ふだんは空のままで大丈夫です）'); return; }
+      if (!url && !sameSiteApi()) { toast('デモのページではつなげません。Vercelのビジホスボードから開いてください'); return; }
       if (!pass) { toast('合言葉を入れてください'); return; }
       lsSet(CONN_KEY, JSON.stringify({ url: url, pass: pass }));
       busy(cg, 'つないでいます…', 300, function () { loadFromNotion({ toast: true }).then(function () { render(); }); });

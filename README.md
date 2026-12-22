@@ -19,11 +19,13 @@ BNIのビジターホスト業務（オープンネットワーカーの読み�
 - 担当ビジホスの候補：サイボウズで担当ビジホスになっている人には「ビジホス」を自動で付ける。ほかは「設定 → メンバー」で印を付ける
 - 「この端末のデータを消してデモに戻す」で元に戻せる
 
-## Notionに保存する（自分用）
+## Notionに保存する（自分用・Vercel）
 
-- 「設定 → Notionとのつなぎ」にGASのウェブアプリのURLと合言葉を入れると、FLAPUPのNotionのKW-DB（Visitor・Meeting・Attendance・Page）に保存し、開いたときにNotionから読み込む
-- Notionの鍵はGASのスクリプトのプロパティにだけ置く（画面やリポジトリには置かない）。GASのコードは非公開の場所で管理する
+- Vercelで開くと、同じサイトの `api/notion.js` が受け口になり、FLAPUPのNotionのKW-DB（Visitor・Meeting・Attendance・Page）に保存する。開いたときにNotionから読み込む
+- Vercelの環境変数：`NOTION_TOKEN`（Notionのインテグレーションのシークレット）、`APP_PASSCODE`（合言葉）。任意で `VISITOR_DB` / `MEETING_DB` / `ATTEND_DB` / `PAGE_DB`
+- 画面の「設定 → Notionとのつなぎ」に合言葉を入れる。合言葉はその端末にだけ置く
 - Notionで直した参加者の項目（名前・ふりがな・カテゴリー・紹介者・担当・温度感・後追いなど）は、次に開いたときに画面に入る
+- GitHub Pages（flapup.github.io/vhboard）はデモのまま。受け口がないのでNotionにはつながらない
 
 ## できること（デモ）
 
