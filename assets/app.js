@@ -1261,6 +1261,7 @@
         '<p class="note" style="margin:0">終わった回の原稿です。あとでデータやひな型を直しても、この1枚は変わりません。</p></div>';
     }
     h += '<div class="script-tools"><button class="btn small" id="copyScript" type="button">' + ic('copy') + '全文をコピー</button>' +
+      '<button class="btn small" id="pdfScript" type="button">' + ic('upload') + 'PDFで保存</button>' +
       (frozen ? '' : '<button class="btn small primary" id="saveScript" type="button">' + ic('check') + 'この回の原稿として保存</button>') +
       '<span class="note" style="margin:0">' + (frozen ? '' : (sh ? '保存済み：' + fmtStamp(sh.at) + '（保存すると上書き）。' : 'まだ保存していません。') + '変わったところはオレンジの印。') + '</span></div>';
     h += '<div class="script-cards">' + scriptCards(B, !frozen, frozen ? [] : hiddenSecs(mid)) + '</div><div style="height:14px"></div>';
@@ -1275,11 +1276,41 @@
       '<p class="note">原稿は定例会ごとに1枚ずつ残ります。同じ回は最新で上書きし、ほかの回の原稿は変わりません。本番では定例会データベースの各回のページに保存します。</p>' + hist);
     return h;
   }
+  /* 読み上げ原稿を、いま見えているとおりにPDFにする（印刷の画面で「PDFとして保存」を選ぶ） */
+  function printScript(mid) {
+    var mt = meeting(mid), sh = sheetOf(mid), frozen = mt.date < todayIso() && sh;
+    var B = frozen ? sh.blocks : buildScript(mid);
+    var title = '読み上げ原稿_' + mt.date + (mt.no ? '_第' + mt.no + '回' : '');
+    var head = '<h1>' + esc(kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? '　第' + mt.no + '回' : '') + '　読み上げ原稿') + '</h1>' +
+      '<p class="pdf-sub">' + esc(CFG.chapterName || '') + (frozen ? '　保存した原稿（' + fmtStamp(sh.at) + '）' : '　' + fmtStamp(new Date().toISOString()) + ' 時点') + '</p>';
+    var html = '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+      '<link rel="stylesheet" href="' + esc(new URL('assets/app.css?v=37', location.href).href) + '">' +
+      '<style>@page{size:A4;margin:14mm}body{background:#fff;margin:0;padding:0}h1{font-size:18px;margin:0 0 2px}.pdf-sub{color:#787774;font-size:12px;margin:0 0 12px}' +
+      '.say-card{break-inside:avoid;page-break-inside:avoid;margin-bottom:10px;box-shadow:none}.say-x,.say-hidden{display:none!important}mark{background:none;color:inherit}' +
+      '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><main class="script-cards">' + head +
+      scriptCards(B, false, frozen ? [] : hiddenSecs(mid)) + '</main></body></html>';
+    var old = $('#printFrame'); if (old) old.remove();
+    var fr = document.createElement('iframe'); fr.id = 'printFrame';
+    fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(fr);
+    var doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
+    var done = false, oldTitle = document.title;
+    function go() {
+      if (done) return; done = true;
+      document.title = title; // 保存するファイル名に使われる
+      try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('印刷の画面を開けませんでした'); }
+      setTimeout(function () { document.title = oldTitle; }, 1500);
+    }
+    var link = doc.querySelector('link'); if (link) link.onload = go;
+    setTimeout(go, 1200);
+    toast('印刷の画面で「PDFとして保存」を選んでください');
+  }
   function copyText(txt, msg) {
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast(msg); }, function () { toast('コピーできませんでした'); });
   }
   BIND.script = function () {
     var mid = data.currentMeetingId;
+    var pb = $('#pdfScript'); if (pb) pb.onclick = function () { printScript(mid); };
     var ack = $('#ackChanges'); if (ack) ack.onclick = ackChanges;
     $('#copyScript').onclick = function () {
       var sh = sheetOf(mid), frozen = sh && meeting(mid).date < todayIso();
