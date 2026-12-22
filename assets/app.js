@@ -1099,7 +1099,7 @@
     var e = getEntry(id); if (!e) return;
     var rv = revisits(e), host = memberName(e.host, e.hostName), greeter = memberName(e.greeter);
     function row(label, val) { return '<div class="dt-row"><dt>' + label + '</dt><dd>' + (val === '' || val == null ? '<span class="dt-none">―</span>' : val) + '</dd></div>'; }
-    function okMark(ok) { return ok ? ' <span class="tag t-ok">確認済み</span>' : ' <span class="tag t-warn">未確認</span>'; }
+    function okMark(ok) { return ok ? ' <span class="ok-pill">' + ic('check') + '確認済み</span>' : ' <span class="tag t-warn">未確認</span>'; }
     var lock = function (what) { return '<div class="hidden-info">' + ic('lock') + esc(what) + 'は、この役では見られません（設定で変えられます）</div>'; };
     var zn = zoomName(e);
     var h = '<div class="detail-view">' +

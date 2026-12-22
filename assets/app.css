@@ -702,3 +702,16 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 
 .pcard.no-toggle .pcard-head { cursor: default; }
 @media (max-width: 700px) { .pcard.no-toggle .pc-tools { padding-left: 48px; } }
+
+/* 参加者のポップアップの見出し帯：薄いグレーに白い丸ボタン（見本：FLAPUPボードの案件詳細） */
+#sheet .sheet-head { background: #E6E5E2; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#sheet.full .sheet-head { border-radius: 0; }
+#sheet .sheet-bar { border-bottom: 1px solid #D6D4CF; padding: 12px 14px; }
+#sheet .sheet-bar h2 { font-size: 17px; color: #2F2E2B; }
+#sheet .sheet-bar .icon-btn { width: 42px; height: 42px; border-radius: 50%; background: #fff; color: #37352F; }
+#sheet .sheet-bar .icon-btn:hover { background: #F7F7F5; }
+/* 詳細の表：左の項目名の文字を濃く */
+.dt-row dt { color: #37352F; font-weight: 600; }
+/* 確認済み：チェック付きの薄緑の丸いピル */
+.ok-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 12px 2px 9px; border-radius: 999px; background: #DBEDDB; color: #2B593F; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ok-pill svg.ic { width: 14px; height: 14px; }
