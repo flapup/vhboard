@@ -980,7 +980,7 @@
         var k = 'lg-' + g[0], closed = gst[k] ? gst[k] === 'closed' : g[0] === 'キャンセル';
         return '<div class="lgroup' + (closed ? ' closed' : '') + '" data-lg="' + g[0] + '">' +
           '<div class="lg-head"><button class="lg-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + g[0] + 'を' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
-          '<span class="lg-icon">' + ic(g[0] === 'ゲスト' ? 'users' : 'user') + '</span><span class="lg-name">' + g[0] + '</span><span class="lg-count">' + g[1].length + '名</span></div>' +
+          '<div class="lg-title"><div class="lg-line"><span class="lg-icon">' + ic(g[0] === 'ゲスト' ? 'users' : g[0] === 'キャンセル' ? 'ban' : 'user') + '</span><span class="lg-name">' + g[0] + '</span></div><div class="lg-count">' + g[1].length + '名</div></div></div>' +
           '<div class="cards lg-body">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div></div>';
       }).join('');
     h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body,

@@ -616,3 +616,29 @@ body.no-scroll { overflow: hidden; }
 .lgroup.closed .lg-body { display: none; }
 
 .keep-spacer { pointer-events: none; }
+
+/* 参加者：ビジター・ゲスト・代理・キャンセルをそれぞれ白いカードにする（見本：見出し＋全幅のグレーの行） */
+.pcard[data-panel="list"] { background: none; box-shadow: none; border: 0; overflow: visible; }
+.pcard[data-panel="list"] > .pcard-head { background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.pcard[data-panel="list"] > .panel-body { padding: 0; margin-top: 14px; }
+.lgroup, .lgroup:first-child { background: #fff; border: 0; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 14px; overflow: hidden; }
+.lgroup:last-child { margin-bottom: 0; }
+.lg-head { align-items: flex-start; gap: 12px; padding: 18px 20px; }
+.lg-title { flex: 1; min-width: 0; }
+.lg-name { white-space: nowrap; }
+.lg-line { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.lg-icon, .lg-icon.x { width: auto; height: auto; background: none; border-radius: 0; color: #37352F; }
+.lg-icon svg.ic { width: 22px; height: 22px; }
+.lg-name { font-size: 18px; }
+.lg-count { color: var(--sub); font-size: 14px; margin-top: 2px; padding-left: 30px; }
+.lg-body { display: block; padding: 0; border-top: 1px solid var(--line); }
+.panel[data-panel="list"] .lg-body .card { margin: 0; border: 0; border-bottom: 1px solid #DAD9D5; border-radius: 0; background: #EAE9E6; padding: 14px 84px 14px 76px; }
+.panel[data-panel="list"] .lg-body .card:last-child { border-bottom: 0; }
+.panel[data-panel="list"] .lg-body .card::before { content: ""; position: absolute; left: 56px; top: 0; bottom: 0; width: 4px; background: #9B9A97; }
+.panel[data-panel="list"] .lg-body .card:hover { background: #E3E2DE; }
+.panel[data-panel="list"] .lg-body .card-acts { top: 50%; transform: translateY(-50%); right: 12px; }
+@media (max-width: 700px) {
+  .lg-head { padding: 14px; }
+  .panel[data-panel="list"] .lg-body .card { padding: 12px 80px 12px 30px; }
+  .panel[data-panel="list"] .lg-body .card::before { left: 12px; }
+}
