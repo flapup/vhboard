@@ -139,8 +139,8 @@
       return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
     });
   }
-  var REF_FIELDS = ['name', 'kana', 'sponsor', 'company', 'category', 'chapter', 'region', 'detail', 'hostName', 'greeterName', 'zoomManual', 'after', 'next'];
   function fixRefs(d) {
+    var REF_FIELDS = ['name', 'kana', 'sponsor', 'company', 'category', 'chapter', 'region', 'detail', 'hostName', 'greeterName', 'zoomManual', 'after', 'next'];
     (d.entries || []).forEach(function (e) { REF_FIELDS.forEach(function (k) { if (typeof e[k] === 'string') e[k] = unref(e[k]); }); });
     (d.members || []).forEach(function (m) { ['name', 'kana', 'category'].forEach(function (k) { if (typeof m[k] === 'string') m[k] = unref(m[k]); }); });
     return d;
@@ -374,13 +374,23 @@
     if (m.kana) return m.kana.split(/[\s　]+/)[0];
     return String(m.name || '').trim().split(/[\s　]+/)[0];
   }
+  /* 苗字だけにする：空白があれば前の部分。空白がなく漢字だけの3文字以上の名前は、前の2文字を苗字とみなす */
+  function surnameOf(n) {
+    n = String(n || '').trim().replace(/さん$/, '');
+    var p = n.split(/[\s　]+/);
+    if (p.length > 1) return p[0];
+    if (/^[\u3400-\u9FFF\uF900-\uFAFF々〆ヶ]{3,}$/.test(n)) return n.slice(0, 2);
+    var k = n.match(/^([\u3400-\u9FFF\uF900-\uFAFF々〆ヶ]+)[\u3040-\u30FF]/); // 寺坂たくみ → 寺坂
+    if (k) return k[1];
+    return n;
+  }
   function sponsorReading(e) {
     var s = (e.sponsor || '').trim();
     if (!s || s === '*') return '';
     if (/^[GＧ]$/.test(s)) return 'G';
     var m = memberByName(s);
-    if (m) return memberReading(m);
-    return s.replace(/さん$/, '');
+    if (m && m.name && /[\s　]/.test(String(m.name).trim())) return String(m.name).trim().split(/[\s　]+/)[0];
+    return surnameOf(m ? m.name : s);
   }
   /* Zoomの表示名：手で直した名前があればそれを使い、なければ命名規則で自動で作る */
   function zoomName(e) { return (e.zoomManual && String(e.zoomManual).trim()) || zoomAuto(e); }
@@ -869,6 +879,20 @@
       '<span class="tag t-visitor">' + kiOf(mt.date) + '期</span>' + (mt.vhFixed ? '<span class="tag t-dark">VH確定</span>' : '<span class="tag t-cancel">VH未確定</span>') +
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
       (sheetOf(mid) ? '<span class="tag t-dark">原稿あり</span>' : '') + '</div>' +
+      '</section>';
+    h += '<div class="sub-wrap"><div class="subtabs" role="tablist">' + subs.map(function (x) {
+      return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
+    }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
+    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
+    return h;
+  }
+  /* 総勢・人数・欠席者（参加者のタブで、確認が要る人とビジターの間に出す） */
+  function tallyHtml(mt) {
+    var mid = mt.id, c = counts(mid);
+    var canAbs = isEditor() || data.role === 'オープンネットワーカー';
+    var dis = canAbs ? '' : ' disabled';
+    var att = data.attendance[mid] || { absent: [], dairi: [] };
+    return '<section class="mt-summary mt-tally">' +
       '<div class="tally"><div class="tally-total"><span>総勢</span><b>' + c.total + '<small>名</small></b></div>' +
       '<p class="tally-formula">メンバー ' + c.member + '＋ビジター ' + c.visitor + '＋ゲスト ' + c.guest + '＋代理 ' + c.dairi + '</p></div>' +
       '<div class="tally-row">' +
@@ -881,11 +905,6 @@
         ? '在籍 <input type="number" id="enrolledInput" class="mini" min="0" value="' + c.enrolled + '"' + dis + ' aria-label="この回の在籍数">名（' + (mt.memberFixed === 'manual' ? '手で直した数' : fmtDate(mt.memberFixed) + 'の人数で固定') + '）− 欠席 ' + c.absent + (c.absentExtra ? '（うち名前なし ' + c.absentExtra + '）' : '') + ' − 代理 ' + c.dairi
         : '在籍 ' + c.enrolled + '名（今の人数。開催日に、その日の人数で固定します）− 欠席 ' + c.absent + ' − 代理 ' + c.dairi) + '</p>' +
       absentBlock(mid, mt, att, canAbs, c, dis) + '</section>';
-    h += '<div class="sub-wrap"><div class="subtabs" role="tablist">' + subs.map(function (x) {
-      return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
-    }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
-    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
-    return h;
   }
   function absentBlock(mid, mt, att, canAbs, c, dis) {
     var mine = mt.absentIds || [], all = absentIds(mid);
@@ -978,6 +997,7 @@
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
     h += panel('checks', '確認が要る人', checks.length, checkBody,
       { icon: 'alert', tone: 'yellow', noToggle: true, desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
+    h += tallyHtml(mt);
 
     var vh = mt.vhFixed
       ? '<span class="tag t-ok lg-vh">' + ic('lockfix') + 'VH番号 確定済み</span>'
@@ -1295,7 +1315,7 @@
     var B = [];
     function changed(e, f) { var x = d[e.id]; return x && (x.kind === 'new' || (x.fields && x.fields.indexOf(f) >= 0)); }
     function kanaOf(e) { return e.kana || '（ふりがな未入力：' + e.name + '）'; }
-    function warn(e) { return (!e.kana || !e.kanaOk) ? 'ふりがな未確認（紹介者に確認）' : ''; }
+    function warn(e) { return (!e.kana || !e.kanaOk) ? '未確認' : ''; }
 
     B.push({ k: 'head', sec: 'open', t: 'あいさつ' });
     B.push({ k: 'p', t: t.open.replace('{チャプター}', CFG.chapterReading || CFG.chapterName || '') });
@@ -1368,7 +1388,7 @@
       }
       if (b.k === 'person') {
         var who = esc(b.who); if (b.mark) who = '<mark>' + who + '</mark>';
-        return '<div class="person"><div class="sub">' + esc(b.num || '') + '</div><div><div class="sub">' + esc(b.sub || '') + '</div><div class="who">' + who + '</div>' + (b.memo ? '<div class="memo">' + ic('alert') + ' ' + esc(b.memo) + '</div>' : '') + '</div></div>';
+        return '<div class="person"><div class="sub">' + esc(b.num || '') + '</div><div><div class="sub">' + esc(b.sub || '') + '</div><div class="who">' + who + (b.memo ? '<span class="tag-unconfirmed">' + esc(b.memo) + '</span>' : '') + '</div></div></div>';
       }
       return '';
     }).join('');
@@ -1440,7 +1460,7 @@
     '.prow .lead{flex:0 1 auto;min-width:0;font-size:9pt;color:#55534E}.nw{white-space:nowrap}' +
     '.prow .who{flex:1;font-size:13pt;font-weight:700;line-height:1.45}' +
     '.people.two .who{font-size:12pt}' +
-    '.prow .memo{font-size:8pt;color:#C4554D;font-weight:400;margin-left:6px}' +
+    '.prow .memo{display:inline-block;font-size:7.5pt;line-height:1.3;color:#fff;background:#D44C47;border-radius:3px;padding:0 4px;font-weight:700;margin-left:6px;vertical-align:middle}' +
     'table.counts{border-collapse:collapse;margin:2px 0 3px}' +
     'table.counts td{border:1px solid #E3E2DF;padding:2px 12px;text-align:center;font-size:8.5pt;color:#787774;line-height:1.35}' +
     'table.counts td b{font-size:12.5pt;color:#37352F;margin-left:4px}' +
