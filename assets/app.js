@@ -882,8 +882,12 @@
       (cancels ? '<span class="tag t-cancel">キャンセル ' + cancels + '</span>' : '') + (checks ? '<span class="tag t-warn">確認が要る ' + checks + '</span>' : '') +
       (sheetOf(mid) ? '<span class="tag t-dark">原稿あり</span>' : '') + '</div>' +
       '</section>';
+    // タブの下の数字：概要＝総勢、参加者＝キャンセルを除いた人数、担当決め＝ビジホスが未定の人数（読み上げ・グリーターは名前だけ）
+    var live = list.filter(function (e) { return !e.cancel; });
+    var subCounts = { summary: c.total, list: live.length, assign: live.filter(function (e) { return !e.host && !e.hostName; }).length };
     h += '<div class="sub-wrap"><div class="subtabs" role="tablist">' + subs.map(function (x) {
-      return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
+      var n = subCounts[x];
+      return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + '<span>' + SUB_LABEL[x] + '</span>' + (n != null ? '<span class="sub-count">' + n + '</span>' : '') + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
     h += '<div id="subBody">' + { summary: function () { return tallyHtml(meeting()); }, list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
     return h;
