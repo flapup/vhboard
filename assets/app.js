@@ -1276,34 +1276,69 @@
       '<p class="note">原稿は定例会ごとに1枚ずつ残ります。同じ回は最新で上書きし、ほかの回の原稿は変わりません。本番では定例会データベースの各回のページに保存します。</p>' + hist);
     return h;
   }
-  /* 読み上げ原稿を、いま見えているとおりにPDFにする（印刷の画面で「PDFとして保存」を選ぶ） */
+  /* 読み上げ原稿をPDFにする（印刷の画面で「PDFとして保存」を選ぶ）。画面のCSSは使わず、A4の書類として組む */
+  var PRINT_CSS = '@page{size:A4;margin:11mm 13mm 12mm}' +
+    '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    'body{margin:0;color:#37352F;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif;font-size:10.5pt;line-height:1.6}' +
+    '.doc-head{border-bottom:2px solid #D9730D;padding-bottom:4px;margin-bottom:8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}' +
+    '.doc-head h1{font-size:15pt;margin:0;line-height:1.3}.doc-head h1 small{font-size:10.5pt;font-weight:700;margin-left:10px}' +
+    '.doc-head .meta{font-size:8.5pt;color:#787774;text-align:right;line-height:1.4}' +
+    '.sec{margin:0 0 8px}' +
+    '.sec h2{font-size:9.5pt;color:#D9730D;margin:0 0 3px;padding:1px 0 1px 7px;border-left:3px solid #D9730D;line-height:1.5;break-after:avoid;page-break-after:avoid}' +
+    '.sec h2 .hint{display:inline;font-weight:400;margin-left:8px}' +
+    '.sec p{margin:0 0 3px}' +
+    '.hint{font-size:8.5pt;color:#787774;margin:0 0 3px}' +
+    '.people{margin:2px 0 4px}.people.two{column-count:2;column-gap:8mm;column-rule:1px solid #E3E2DF}' +
+    '.prow{display:inline-flex;width:100%;align-items:baseline;gap:8px;border-bottom:1px solid #EDECE9;padding:2px 4px;break-inside:avoid;page-break-inside:avoid;vertical-align:top}' +
+    '.prow .no{flex:none;min-width:3.2em;font-weight:700;font-size:9pt;color:#787774}' +
+    '.prow .lead{flex:0 1 auto;min-width:0;font-size:9pt;color:#55534E}.nw{white-space:nowrap}' +
+    '.prow .who{flex:1;font-size:13pt;font-weight:700;line-height:1.45}' +
+    '.people.two .who{font-size:12pt}' +
+    '.prow .memo{font-size:8pt;color:#C4554D;font-weight:400;margin-left:6px}' +
+    'table.counts{border-collapse:collapse;margin:2px 0 3px}' +
+    'table.counts td{border:1px solid #E3E2DF;padding:2px 12px;text-align:center;font-size:8.5pt;color:#787774;line-height:1.35}' +
+    'table.counts td b{font-size:12.5pt;color:#37352F;margin-left:4px}' +
+    'table.counts td.total{background:#37352F;color:#fff;border-color:#37352F}table.counts td.total b{color:#fff}';
+  function printBody(B) {
+    var out = '', rows = [];
+    function flush() { if (rows.length) { out += '<div class="people' + (rows.length > 10 ? ' two' : '') + '">' + rows.join('') + '</div>'; rows = []; } }
+    B.forEach(function (b) {
+      if (b.k !== 'person') flush();
+      if (b.k === 'head') out += (out ? '</section>' : '') + '<section class="sec"><h2>' + esc(b.t) + '</h2>';
+      else if (b.k === 'hint') { if (/<\/h2>$/.test(out)) out = out.replace(/<\/h2>$/, '<span class="hint">' + esc(b.t) + '</span></h2>'); else out += '<p class="hint">' + esc(b.t) + '</p>'; }
+      else if (b.k === 'p') out += '<p>' + esc(b.t).replace(/\n/g, '<br>') + '</p>';
+      else if (b.k === 'counts') {
+        var c = b.c, cell = function (l, n, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + l + '<b>' + n + '</b>名</td>'; };
+        out += '<table class="counts"><tr>' + cell('ビジター', c.visitor) + cell('ゲスト', c.guest) + cell('代理', c.dairi) + cell('メンバー', c.member) + cell('総勢', c.total, 'total') + '</tr></table>' +
+          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
+      }
+      else if (b.k === 'person') rows.push('<div class="prow"><span class="no">' + esc(b.num || '') + '</span>' + (b.sub ? '<span class="lead">' + esc(b.sub) + '</span>' : '') +
+        '<span class="who' + (String(b.who || '').length <= 18 ? ' nw' : '') + '">' + esc(b.who).replace(/([^\s\u3000]+)[\s\u3000]+様/g, '<span class="nw">$1\u3000様</span>') + (b.memo ? '<span class="memo">' + esc(b.memo) + '</span>' : '') + '</span></div>');
+    });
+    flush();
+    return out + (out ? '</section>' : '');
+  }
   function printScript(mid) {
     var mt = meeting(mid), sh = sheetOf(mid), frozen = mt.date < todayIso() && sh;
-    var B = frozen ? sh.blocks : buildScript(mid);
+    var B = frozen ? sh.blocks : visibleBlocks(buildScript(mid), hiddenSecs(mid));
     var title = '読み上げ原稿_' + mt.date + (mt.no ? '_第' + mt.no + '回' : '');
-    var head = '<h1>' + esc(kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? '　第' + mt.no + '回' : '') + '　読み上げ原稿') + '</h1>' +
-      '<p class="pdf-sub">' + esc(CFG.chapterName || '') + (frozen ? '　保存した原稿（' + fmtStamp(sh.at) + '）' : '　' + fmtStamp(new Date().toISOString()) + ' 時点') + '</p>';
-    var html = '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
-      '<link rel="stylesheet" href="' + esc(new URL('assets/app.css?v=37', location.href).href) + '">' +
-      '<style>@page{size:A4;margin:14mm}body{background:#fff;margin:0;padding:0}h1{font-size:18px;margin:0 0 2px}.pdf-sub{color:#787774;font-size:12px;margin:0 0 12px}' +
-      '.say-card{break-inside:avoid;page-break-inside:avoid;margin-bottom:10px;box-shadow:none}.say-x,.say-hidden{display:none!important}mark{background:none;color:inherit}' +
-      '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><main class="script-cards">' + head +
-      scriptCards(B, false, frozen ? [] : hiddenSecs(mid)) + '</main></body></html>';
+    var html = '<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + PRINT_CSS + '</style></head><body>' +
+      '<header class="doc-head"><h1>読み上げ原稿<small>' + esc(kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? '　第' + mt.no + '回' : '')) + '</small></h1><div class="meta">' +
+      esc(CFG.chapterName || '') + '<br>' + (frozen ? '保存した原稿（' + esc(fmtStamp(sh.at)) + '）' : esc(fmtStamp(new Date().toISOString())) + ' 時点') + '</div></header>' +
+      printBody(B) + '</body></html>';
     var old = $('#printFrame'); if (old) old.remove();
     var fr = document.createElement('iframe'); fr.id = 'printFrame';
-    fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1100px;border:0';
     document.body.appendChild(fr);
     var doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
-    var done = false, oldTitle = document.title;
-    function go() {
-      if (done) return; done = true;
+    var oldTitle = document.title;
+    setTimeout(function () {
       document.title = title; // 保存するファイル名に使われる
       try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('印刷の画面を開けませんでした'); }
       setTimeout(function () { document.title = oldTitle; }, 1500);
-    }
-    var link = doc.querySelector('link'); if (link) link.onload = go;
-    setTimeout(go, 1200);
+    }, 300);
     toast('印刷の画面で「PDFとして保存」を選んでください');
+    return html;
   }
   function copyText(txt, msg) {
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast(msg); }, function () { toast('コピーできませんでした'); });
