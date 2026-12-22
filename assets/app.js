@@ -1769,7 +1769,7 @@
     }
     h += panel('import', 'サイボウズのCSVを取り込む', null, body);
     h += memberImportPanel();
-    if (data.mine) h += minePanel();
+    h += minePanel();
     return h;
   }
   function previewImport() {
@@ -1919,6 +1919,13 @@
 
   /* ---------- この端末のデータ（バックアップ・消す） ---------- */
   function minePanel() {
+    // デモのときも、ほかの端末やサイトで書き出したバックアップは読み込めるようにする（書き出し・消すは自分用のときだけ）
+    if (!data.mine) {
+      return panel('mine', 'バックアップを読み込む', null,
+        '<p class="note">ほかの端末やサイト（デモのページなど）で書き出したバックアップを読み込むと、この端末で自分用として使えます。' +
+        (conn() ? 'Notionにつないでいるので、読み込んだデータはそのままNotionにも保存します。' : 'Notionにつなぐと、読み込んだデータはNotionにも保存されます。') + '</p>' +
+        '<label class="btn primary" style="cursor:pointer">' + ic('upload') + 'バックアップを読み込む<input type="file" id="mineImport" accept=".json,application/json" hidden></label>');
+    }
     var body = '<p class="note">データはこの端末のブラウザにだけあります。ほかの端末で使うときは、ここで書き出したファイルを向こうで読み込みます（ファイルにはビジターの個人情報が入るので、扱いに気をつけてください）。</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="mineExport" type="button">' + ic('copy') + 'バックアップを書き出す</button>' +
       '<label class="btn" style="cursor:pointer">' + ic('upload') + 'バックアップを読み込む<input type="file" id="mineImport" accept=".json,application/json" hidden></label>' +
@@ -1933,7 +1940,7 @@
   function importMine(file) {
     var fr = new FileReader();
     fr.onload = function () {
-      try { var d = JSON.parse(decodeText(fr.result)); if (!d || !d.entries || !d.members) throw 0; d.mine = true; d.imported = false; data = d; save(); render(); toast('バックアップを読み込みました'); }
+      try { var d = JSON.parse(decodeText(fr.result)); if (!d || !d.entries || !d.members) throw 0; d.mine = true; d.imported = false; data = fixRefs(d); if (conn()) SYNC.last = null; save(); render(); toast(conn() ? 'バックアップを読み込みました。Notionにも保存します' : 'バックアップを読み込みました'); }
       catch (e) { toast('ビジホスボードのバックアップとして読めませんでした'); }
     };
     fr.readAsArrayBuffer(file);
