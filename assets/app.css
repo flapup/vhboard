@@ -542,12 +542,12 @@ body.no-scroll { overflow: hidden; }
 .mt-sheet.full .sheet-head { border-radius: 0; }
 
 /* 中のメニュー（参加者・担当決め・読み上げ・グリーター）と中身をひとつの枠にまとめ、つながりを見せる */
-.sub-wrap { background: #FBF3EA; border: 1px solid #F3C99B; border-radius: 14px; padding: 8px; }
-.sub-wrap > .subtabs { margin-bottom: 10px; border-color: #F3C99B; }
+.sub-wrap { background: #C9C6BF; border: 1px solid #B5B1A9; border-radius: 14px; padding: 8px; }
+.sub-wrap > .subtabs { margin-bottom: 10px; border-color: #B5B1A9; }
 .sub-wrap > #subBody > :last-child { margin-bottom: 0; }
 
-/* 参加者欄：濃いめのグレーの地に、クリーム色のカード */
-.panel[data-panel="list"] { background: #E3E2DF; border-color: #D3D1CB; }
+/* 定例会の中の枠は暗めのグレー、参加者欄は白、カードはクリーム色 */
+.panel[data-panel="list"] { background: #fff; }
 .panel[data-panel="list"] .card { background: #FFF8E6; border-color: #EADCB8; padding-right: 44px; }
 .panel[data-panel="list"] .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.10); }
 .panel[data-panel="list"] .section-label { color: #37352F; }
