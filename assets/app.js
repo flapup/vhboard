@@ -964,27 +964,29 @@
     h += panel('checks', '確認が要る人', checks.length, checkBody,
       { icon: 'alert', tone: 'yellow', desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
 
-    var tools = mt.vhFixed
-      ? '<span class="tag t-ok">' + ic('lockfix') + 'VH番号 確定済み</span>'
-      : '<button class="btn small" id="fixVH" type="button">' + ic('lock') + 'VH番号を確定する</button>';
-    tools += ' <button class="btn small primary" id="addEntry" type="button">' + ic('plus') + '追加</button>';
+    var vh = mt.vhFixed
+      ? '<span class="tag t-ok lg-vh">' + ic('lockfix') + 'VH番号 確定済み</span>'
+      : '<button class="btn small lg-vh" id="fixVH" type="button">' + ic('lock') + 'VH番号を確定する</button>';
+    // 区分ごとの見出し（左に開け閉め、色付きアイコンと「ビジター（22名）」、右に追加、下に黒い線）
     var groups = [
-      ['ビジター', list.filter(function (e) { return !e.cancel && e.type === 'ビジター'; })],
-      ['ゲスト', list.filter(function (e) { return !e.cancel && isGuest(e); })],
-      ['代理', list.filter(function (e) { return !e.cancel && e.type === '代理'; })],
-      ['キャンセル', cancels]
+      { name: 'ビジター', type: 'ビジター', icon: 'user', tone: 'orange', list: list.filter(function (e) { return !e.cancel && e.type === 'ビジター'; }) },
+      { name: 'ゲスト', type: 'ゲスト', icon: 'users', tone: 'blue', list: list.filter(function (e) { return !e.cancel && isGuest(e); }) },
+      { name: '代理', type: '代理', icon: 'user', tone: 'purple', list: list.filter(function (e) { return !e.cancel && e.type === '代理'; }) },
+      { name: 'キャンセル', icon: 'ban', tone: 'gray', list: cancels }
     ];
     var gst = panelState();
     var body = groups.map(function (g) {
-        if (!g[1].length) return '';
-        var k = 'lg-' + g[0], closed = gst[k] ? gst[k] === 'closed' : g[0] === 'キャンセル';
-        return '<div class="lgroup' + (closed ? ' closed' : '') + '" data-lg="' + g[0] + '">' +
-          '<div class="lg-head"><button class="lg-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + g[0] + 'を' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
-          '<div class="lg-title"><div class="lg-line"><span class="lg-icon">' + ic(g[0] === 'ゲスト' ? 'users' : g[0] === 'キャンセル' ? 'ban' : 'user') + '</span><span class="lg-name">' + g[0] + '</span></div><div class="lg-count">' + g[1].length + '名</div></div></div>' +
-          '<div class="cards lg-body">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div></div>';
+        if (g.name === 'キャンセル' && !g.list.length) return '';
+        var k = 'lg-' + g.name, closed = gst[k] ? gst[k] === 'closed' : g.name === 'キャンセル';
+        var tools = (g.name === 'ビジター' ? vh : '') + (g.type ? '<button class="btn small primary" type="button" data-add="' + g.type + '">' + ic('plus') + '追加</button>' : '');
+        return '<div class="lgroup' + (closed ? ' closed' : '') + '" data-lg="' + g.name + '">' +
+          '<div class="lg-head"><button class="lg-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + g.name + 'を' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
+          '<span class="lg-icon tone-' + g.tone + '">' + ic(g.icon) + '</span>' +
+          '<h3 class="lg-name">' + g.name + '（' + g.list.length + '名）</h3>' +
+          (tools ? '<div class="lg-tools">' + tools + '</div>' : '') + '</div>' +
+          '<div class="cards lg-body">' + (g.list.length ? g.list.map(function (e) { return cardHtml(e, d[e.id]); }).join('') : '<div class="empty">まだいません。</div>') + '</div></div>';
       }).join('');
-    h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body,
-      { icon: 'users', tone: 'blue', tools: tools, desc: '押すと詳しく見られます。直すときは右上の鉛筆、削除・キャンセル・確認済み・番号の直しは ≡ か長押しで（* は手で直した番号）' });
+    h += '<section class="panel plist" data-panel="list">' + body + '</section>';
     return h;
   }
 
@@ -993,10 +995,11 @@
     var fx = $('#fixVH'); if (fx) fx.onclick = function () {
       meeting().vhFixed = true; assignNumbers(); save(); render(); toast('VH番号を確定しました。このあとの追加は続きの番号、キャンセルは欠番になります');
     };
-    $('#addEntry').onclick = function () { openEntry(null); };
+    $$('[data-add]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openEntry(null, null, b.dataset.add); }; });
     // ビジター・ゲスト・代理・キャンセルのまとまりごとに開け閉め（見出しのどこを押してもよい）
     $$('.lg-head').forEach(function (hd) {
-      hd.onclick = function () {
+      hd.onclick = function (ev) {
+        if (ev && ev.target.closest('.lg-tools')) return;
         var g = hd.closest('.lgroup'), st = panelState(), c = !g.classList.contains('closed'), t = $('.lg-toggle', hd), name = g.dataset.lg;
         g.classList.toggle('closed', c); t.setAttribute('aria-expanded', String(!c)); t.setAttribute('aria-label', name + 'を' + (c ? '開く' : '閉じる'));
         st['lg-' + name] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
@@ -1110,9 +1113,9 @@
       $('#dtEdit', body).onclick = function () { closeSheet(true); openEntry(id); };
     });
   }
-  function openEntry(id, focus) {
+  function openEntry(id, focus, newType) {
     var isNew = !id;
-    var e = isNew ? { id: 'n' + Date.now(), meetingId: data.currentMeetingId, type: 'ビジター', name: '', kana: '', kanaOk: false, typeOk: true, category: '', sponsor: '', host: '', greeter: '', han: '' } : getEntry(id);
+    var e = isNew ? { id: 'n' + Date.now(), meetingId: data.currentMeetingId, type: newType || 'ビジター', name: '', kana: '', kanaOk: false, typeOk: true, category: '', sponsor: '', host: '', greeter: '', han: '' } : getEntry(id);
     var dr = drafts[e.id] || {};
     function v(k) { return dr[k] != null ? dr[k] : e[k]; }
     var hosts = data.members.filter(function (m) { return hasRole(m, 'ビジホス'); }).map(function (m) { return { v: m.id, l: m.name + (m.han ? '（' + m.han + '）' : '') }; });
@@ -1162,7 +1165,7 @@
       });
       $('#zoomCopy', body).onclick = function () { copyText(zi.value, 'Zoomの表示名をコピーしました'); };
       zAuto.onclick = function () { zoomEdited = false; delete dr.zoom; dr.zoomReset = true; drafts[e.id] = dr; zi.value = autoNow(); zAuto.hidden = true; zMode.textContent = '（自動）'; };
-      f.addEventListener('change', function (ev) { if (ev.target.name === 'type') { dr.type = ev.target.value; drafts[e.id] = dr; closeSheet(true); openEntry(isNew ? null : id); } });
+      f.addEventListener('change', function (ev) { if (ev.target.name === 'type') { dr.type = ev.target.value; drafts[e.id] = dr; closeSheet(true); openEntry(isNew ? null : id, null, dr.type); } });
       var na = $('#numAuto', body); if (na) na.onclick = function () { e.numManual = false; e.num = ''; delete dr.num; assignNumbers(e.meetingId); save(); closeSheet(true); render(); openEntry(id); };
       $('#entryCancel', body).onclick = function () { closeSheet(); };
       f.onsubmit = function (ev) {
