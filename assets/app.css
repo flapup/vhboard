@@ -550,12 +550,24 @@ body.no-scroll { overflow: hidden; }
 
 /* 定例会の中の枠は暗めのグレー、参加者欄は白、カードはクリーム色 */
 .panel[data-panel="list"] { background: #fff; }
-.panel[data-panel="list"] .card { background: #EDECE9; border: 0; border-left: 4px solid #9B9A97; border-radius: 8px; padding-right: 44px; }
+.panel[data-panel="list"] .card { background: #EDECE9; border: 0; border-left: 4px solid #9B9A97; border-radius: 8px; padding-right: 80px; }
 .panel[data-panel="list"] .card:hover { background: #E6E5E1; box-shadow: none; }
 .panel[data-panel="list"] .section-label { color: #37352F; }
-.card-menu { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #6B6A66; cursor: pointer; }
-.card-menu:hover { background: rgba(0,0,0,.06); color: #37352F; }
-.card-menu .ic { width: 18px; height: 18px; }
+/* カード右上：鉛筆（編集）と ≡（ほかの操作） */
+.card-acts { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; }
+.card-menu, .card-edit { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #6B6A66; cursor: pointer; padding: 0; }
+.card-menu:hover, .card-edit:hover { background: rgba(0,0,0,.06); color: #37352F; }
+.card-menu .ic, .card-edit .ic { width: 18px; height: 18px; }
+/* 詳細（見るだけ）の画面 */
+.detail-view { display: flex; flex-direction: column; gap: 12px; }
+.dt { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.dt-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); align-items: center; }
+.dt-row:first-child { border-top: 0; }
+.dt-row dt { color: var(--sub); font-size: 13px; }
+.dt-row dd { margin: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dt-none { color: var(--sub); }
+.dt-zoom { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+@media (max-width: 600px) { .dt-row { grid-template-columns: 7em minmax(0, 1fr); } }
 .menu button.danger { color: #C4554D; }
 
 /* 見出しの左に開け閉めボタン、題の前にアイコンを置くパネル（白いカードに薄い影） */
@@ -602,3 +614,5 @@ body.no-scroll { overflow: hidden; }
 .lg-count { color: var(--sub); font-size: 14px; }
 .lg-body { padding-bottom: 14px; }
 .lgroup.closed .lg-body { display: none; }
+
+.keep-spacer { pointer-events: none; }

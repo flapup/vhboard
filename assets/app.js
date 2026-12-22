@@ -656,6 +656,48 @@
       (opt.tools ? '<div class="pc-tools">' + opt.tools + '</div>' : '') + '</div>' +
       '<div class="panel-body">' + body + '</div></section>';
   }
+  /* 開け閉めしても画面が上に飛ばないようにする。
+     閉じると中身が短くなり、ブラウザがスクロール位置を下限に合わせて縮めるので、
+     下に一時的な余白を足して位置を保ち、押した見出しが同じ場所に残るように合わせる。
+     余白は上にスクロールして要らなくなった分だけ減らす。 */
+  function scrollBox(el) {
+    for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      var oy = getComputedStyle(n).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+    }
+    return null;
+  }
+  function keepPlace(anchor, fn) {
+    var box = scrollBox(anchor), win = !box;
+    var top0 = anchor.getBoundingClientRect().top, st0 = win ? window.scrollY : box.scrollTop;
+    var host = win ? document.body : box;
+    var sp = host.querySelector(':scope > .keep-spacer');
+    if (!sp) { sp = document.createElement('div'); sp.className = 'keep-spacer'; host.appendChild(sp); }
+    sp.style.height = (sp.offsetHeight + (win ? document.documentElement.scrollHeight : box.scrollHeight)) + 'px';
+    fn();
+    var diff = anchor.getBoundingClientRect().top - top0;
+    if (win) window.scrollTo(0, st0 + diff); else box.scrollTop = st0 + diff;
+    trimSpacer(host, box);
+    if (!host._keepBound) {
+      host._keepBound = true;
+      (win ? window : box).addEventListener('scroll', function () { trimSpacer(host, box); }, { passive: true });
+    }
+  }
+  function trimSpacer(host, box) {
+    var sp = host.querySelector(':scope > .keep-spacer'); if (!sp) return;
+    var win = !box, h = sp.offsetHeight;
+    var view = win ? window.innerHeight : box.clientHeight, st = win ? window.scrollY : box.scrollTop;
+    var full = win ? document.documentElement.scrollHeight : box.scrollHeight;
+    var need = Math.max(0, Math.ceil(st + view - (full - h)));
+    if (need < h) sp.style.height = need + 'px';
+  }
+  function keepOnToggle(sel) {
+    $$(sel).forEach(function (el) {
+      var f = el.onclick; if (!f || f._kept) return;
+      var g = function (ev) { var self = this; keepPlace(el, function () { f.call(self, ev); }); };
+      g._kept = true; el.onclick = g;
+    });
+  }
   function bindPanels() {
     $$('.panel .toggle').forEach(function (b) {
       b.onclick = function () {
@@ -666,6 +708,7 @@
         st[p.dataset.panel] = closed ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
       };
     });
+    keepOnToggle('.panel .toggle');
     // 見出しのところを押しても開け閉めできる（ボタンやリンクは除く）
     $$('.pcard-head').forEach(function (h) {
       h.onclick = function (ev) { if (ev.target.closest('button, a, input, select, label')) return; var t = $('.pc-toggle', h); if (t) t.click(); };
@@ -755,11 +798,13 @@
     $$('.ki-head').forEach(function (hd) {
       hd.onclick = function () { var st = panelState(), k = 'ki-' + hd.dataset.ki; var c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
     });
+    keepOnToggle('.ki-head');
     $$('[data-open]').forEach(function (t) { t.onclick = function () { openMeetingPage(t.dataset.open, 'list'); save(); render(); }; });
     // 月ごとに開いたり閉じたりできる
     $$('.month-head').forEach(function (hd) {
       hd.onclick = function () { var st = panelState(), k = 'mo-' + hd.dataset.mo, c = !hd.classList.contains('closed'); hd.classList.toggle('closed', c); hd.setAttribute('aria-expanded', String(!c)); hd.nextElementSibling.classList.toggle('closed', c); st[k] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st)); };
     });
+    keepOnToggle('.month-head');
     var am = $('#addMeeting'); if (am) am.onclick = openAddMeeting;
   };
   /* 定例会の追加：次の水曜日と回数を自動で入れておき、直せるようにする */
@@ -893,7 +938,8 @@
     return '<article class="card' + (e.cancel ? ' cancel' : '') + (d ? ' changed' : '') + '" data-id="' + e.id + '">' +
       '<div class="row1"><span class="num">' + esc(e.num || (e.type === '代理' ? '代理' : '―')) + (e.numManual ? '<small title="手で直した番号"> *</small>' : '') + '</span>' +
       '<span class="name">' + esc(e.name) + '</span><span class="kana">' + kana + '</span>' + tags.join('') +
-      '<button type="button" class="card-menu" data-cmenu="' + e.id + '" aria-label="' + esc(e.name) + 'のメニュー">' + ic('menu') + '</button></div>' +
+      '<span class="card-acts"><button type="button" class="card-edit" data-cedit="' + e.id + '" aria-label="' + esc(e.name) + 'を編集" title="編集">' + ic('edit') + '</button>' +
+      '<button type="button" class="card-menu" data-cmenu="' + e.id + '" aria-label="' + esc(e.name) + 'のメニュー">' + ic('menu') + '</button></span></div>' +
       '<div class="row2"><span>' + esc(e.category || '') + '</span>' +
       '<span>紹介者 <b>' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) + '（代理元）' : (e.sponsor || '―')) + '</b></span>' +
       '<span>ビジホス <b>' + esc(host || '未定') + '</b></span>' +
@@ -938,7 +984,7 @@
           '<div class="cards lg-body">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div></div>';
       }).join('');
     h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body,
-      { icon: 'users', tone: 'blue', tools: tools, desc: '押すと詳しく見られます。右の ≡ か長押しで、編集・削除・キャンセル・確認済み・番号の直しができます（* は手で直した番号）' });
+      { icon: 'users', tone: 'blue', tools: tools, desc: '押すと詳しく見られます。直すときは右上の鉛筆、削除・キャンセル・確認済み・番号の直しは ≡ か長押しで（* は手で直した番号）' });
     return h;
   }
 
@@ -956,6 +1002,7 @@
         st['lg-' + name] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
       };
     });
+    keepOnToggle('.lg-head');
     $$('[data-ok]').forEach(function (b) {
       b.onclick = function (ev) { ev.stopPropagation(); var e = getEntry(b.dataset.ok); e.kanaOk = true; e.typeOk = true; save(); render(); toast(e.name + 'さんを確認済みにしました'); };
     });
@@ -984,7 +1031,12 @@
     card.addEventListener('pointerup', function () { clearTimeout(timer); });
     card.addEventListener('pointercancel', function () { clearTimeout(timer); });
     card.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
-    card.addEventListener('click', function () { if (long || moved) return; openEntry(card.dataset.id); });
+    var eb = $('.card-edit', card);
+    if (eb) {
+      eb.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+      eb.addEventListener('click', function (ev) { ev.stopPropagation(); openEntry(card.dataset.id); });
+    }
+    card.addEventListener('click', function () { if (long || moved) return; openDetail(card.dataset.id); });
   }
   function showMenu(id, x, y) {
     var e = getEntry(id), m = $('#pressMenu');
@@ -1022,6 +1074,41 @@
       var v = typeof o === 'string' ? o : o.v, l = typeof o === 'string' ? o : o.l;
       return '<option value="' + esc(v) + '"' + (String(v) === String(val || '') ? ' selected' : '') + '>' + esc(l) + '</option>';
     }).join('');
+  }
+  /* カードを押したときの詳細（見るだけ）。直すときは「編集する」かカード右上の編集アイコンから */
+  function openDetail(id) {
+    var e = getEntry(id); if (!e) return;
+    var rv = revisits(e), host = memberName(e.host, e.hostName), greeter = memberName(e.greeter);
+    function row(label, val) { return '<div class="dt-row"><dt>' + label + '</dt><dd>' + (val === '' || val == null ? '<span class="dt-none">―</span>' : val) + '</dd></div>'; }
+    function okMark(ok) { return ok ? ' <span class="tag t-ok">確認済み</span>' : ' <span class="tag t-warn">未確認</span>'; }
+    var lock = function (what) { return '<div class="hidden-info">' + ic('lock') + esc(what) + 'は、この役では見られません（設定で変えられます）</div>'; };
+    var zn = zoomName(e);
+    var h = '<div class="detail-view">' +
+      (e.cancel ? '<div class="hidden-info" style="color:var(--red)">' + ic('ban') + 'キャンセル（読み上げと人数から外しています）</div>' : '') +
+      (rv.length ? '<div class="hidden-info" style="color:var(--blue)">' + ic('user') + '再訪です。前回：' + rv.map(fmtDate).join('・') + '</div>' : '') +
+      '<dl class="dt">' +
+      row('番号', esc(e.num || '') + (e.numManual ? ' <small class="dt-none">（手で直した番号）</small>' : '')) +
+      row('種別', typeTag(e) + okMark(e.typeOk)) +
+      row('名前', '<b>' + esc(e.name) + '</b>') +
+      row('ふりがな', (e.kana ? esc(e.kana) : '<span style="color:var(--red)">未入力</span>') + okMark(e.kana && e.kanaOk)) +
+      row('カテゴリー', esc(e.category || '')) +
+      row('班番号', esc(e.han || '')) +
+      row(e.type === '代理' ? '代理元のメンバー' : '紹介者', esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) : (e.sponsor || ''))) +
+      row('会社名・チャプター', esc(e.company || '')) +
+      row('担当ビジホス', esc(host || '未定')) +
+      row('担当グリーター', esc(greeter || '未定')) +
+      row('Zoomの表示名', '<span class="dt-zoom">' + esc(zn) + '</span> <button class="btn small" type="button" id="dtZoomCopy">' + ic('copy') + 'コピー</button>') +
+      (canSee('contact') ? row('電話番号', e.phone ? '<a href="tel:' + esc(String(e.phone).replace(/[^0-9+]/g, '')) + '">' + esc(e.phone) + '</a>' : '') + row('メール', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '') : '') +
+      (canSee('tempPre') ? row('事前の温度感', esc(e.tempPre || '')) : '') +
+      '</dl>' +
+      (canSee('contact') ? '' : lock('電話番号・メール')) +
+      (canSee('detail') ? '<div class="field"><label>①〜⑩・ビジホス記入欄</label>' + (e.detail ? '<div class="detail-text">' + esc(e.detail) + '</div>' : '<div class="dt-none">まだ書かれていません</div>') + '</div>' : lock('①〜⑩（家族構成など）')) +
+      '<div class="form-actions"><button class="btn" type="button" id="dtClose">閉じる</button><button class="btn primary" type="button" id="dtEdit">' + ic('edit') + '編集する</button></div></div>';
+    openSheet((e.num ? e.num + ' ' : '') + e.name, h, function (body) {
+      $('#dtZoomCopy', body).onclick = function () { copyText(zn, 'Zoomの表示名をコピーしました'); };
+      $('#dtClose', body).onclick = function () { closeSheet(); };
+      $('#dtEdit', body).onclick = function () { closeSheet(true); openEntry(id); };
+    });
   }
   function openEntry(id, focus) {
     var isNew = !id;
