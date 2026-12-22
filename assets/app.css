@@ -762,3 +762,7 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .pcard[data-panel="checks"] .check-row:first-child { margin-top: 0; }
 .pcard[data-panel="checks"] .check-name:hover { background: #F1F1EF; }
 .kana-red { color: var(--red); }
+
+/* 定例会の中のタブ（概要・参加者など）は、押してもすぐ切り替える（動きなし） */
+#subBody.slide-l, #subBody.slide-r, #subBody.pop-in { animation: none; }
+.sub-wrap > .subtabs .sub-ink, .sub-wrap > .subtabs button, .sub-wrap > .subtabs .sub-count { transition: none; }
