@@ -775,3 +775,14 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .mt-summary .mt-edit:hover { background: #F7F7F5; }
 .mt-summary .mt-edit .ic { width: 20px; height: 20px; }
 .mt-summary .mt-sum-head { padding-right: 52px; }
+
+/* 合言葉の画面（最初に出す） */
+#gate { position: fixed; inset: 0; z-index: 1000; background: #F7F7F5; display: grid; place-items: center; padding: 24px; }
+.gate-box { width: 100%; max-width: 380px; background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 28px 24px; display: flex; flex-direction: column; gap: 12px; }
+.gate-brand { font-weight: 700; color: var(--key); font-size: 14px; }
+.gate-box h2 { margin: 0; font-size: 20px; }
+.gate-box .note { margin: 0; }
+.gate-box .inp { width: 100%; font-size: 16px; padding: 10px 12px; }
+.gate-err { margin: 0; color: var(--red); font-size: 13px; }
+.gate-go { width: 100%; justify-content: center; padding: 10px 12px; font-size: 15px; }
+.gate-skip { align-self: center; margin: 0; }

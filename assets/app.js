@@ -253,7 +253,11 @@
       if (opt.toast) toast('Notionから読み込みました（定例会' + data.meetings.length + '回・参加者' + data.entries.length + '名）');
       // 名簿から担当を探し直した分などがあれば送る
       scheduleSync();
-    }, function (err) { if (my !== SYNC.loadSeq) return; setSync('error', err.message); if (opt.toast) toast(err.message); });
+    }, function (err) {
+      if (my !== SYNC.loadSeq) return; setSync('error', err.message);
+      if (err.message === API_ERR.passcode && sameSiteApi() && !(conn() && conn().custom)) { try { localStorage.removeItem(CONN_KEY); } catch (e) { } showGate('合言葉が変わったようです。新しい合言葉を入れてください'); return; }
+      if (opt.toast) toast(err.message);
+    });
   }
   /* 本物のCSVか名簿を初めて入れたとき、架空のデータを消して自分用に切り替える（設定とひな型は引き継ぐ） */
   function startMine() {
@@ -2262,6 +2266,42 @@
     }, 0);
   }
 
+  /* ---------- 合言葉の画面（Vercelで開いて、この端末がまだつながっていないとき、最初に出す） ---------- */
+  function needGate() { return !!sameSiteApi() && !conn() && !sessionStorageGet('vhboard-gate-skip'); }
+  function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function showGate(msg) {
+    var old = $('#gate'); if (old) old.remove();
+    var g = document.createElement('div'); g.id = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-labelledby', 'gateTitle');
+    g.innerHTML = '<form class="gate-box" id="gateForm" autocomplete="on">' +
+      '<div class="gate-brand">ビジホスボード</div>' +
+      '<h2 id="gateTitle">合言葉を入れてください</h2>' +
+      '<p class="note">この端末で一度入れると、次からは聞かずにNotionのデータを開きます。</p>' +
+      '<input type="text" name="username" value="vhboard" autocomplete="username" hidden>' +
+      '<input type="password" class="inp" id="gatePass" name="password" autocomplete="current-password" placeholder="合言葉" required>' +
+      '<p class="gate-err" id="gateErr"' + (msg ? '' : ' hidden') + '>' + esc(msg || '') + '</p>' +
+      '<button class="btn primary gate-go" type="submit" id="gateGo">開く</button>' +
+      '<button class="linkish note gate-skip" type="button" id="gateSkip">今はデモで見る</button>' +
+      '</form>';
+    document.body.appendChild(g);
+    var f = $('#gateForm'), inp = $('#gatePass'), err = $('#gateErr'), go = $('#gateGo');
+    setTimeout(function () { inp.focus(); }, 50);
+    $('#gateSkip').onclick = function () { try { sessionStorage.setItem('vhboard-gate-skip', '1'); } catch (e) { } g.remove(); };
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var pass = inp.value.trim(); if (!pass) return;
+      go.disabled = true; go.textContent = '確かめています…'; err.hidden = true;
+      fetch(sameSiteApi(), { method: 'POST', body: JSON.stringify({ op: 'ping', pass: pass }) })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r || !r.ok) throw new Error(r && r.error === 'passcode' ? '合言葉が違います。もう一度入れてください' : (API_ERR[r && r.error] || (r && r.error) || 'つなげませんでした'));
+          lsSet(CONN_KEY, JSON.stringify({ url: '', pass: pass }));
+          g.remove();
+          loadFromNotion({ toast: true }).then(function () { render(); });
+        })
+        .catch(function (e) { go.disabled = false; go.textContent = '開く'; err.textContent = e.message === 'Failed to fetch' ? 'つなげませんでした。ネットにつながっているか確かめてください' : e.message; err.hidden = false; inp.select(); });
+    };
+  }
+
   /* ---------- 起動 ---------- */
   function init() {
     $('#brand').onclick = function () { location.reload(); };
@@ -2285,6 +2325,7 @@
     }
     render();
     if (conn()) loadFromNotion();
+    else if (needGate()) showGate();
   }
   init();
 })();
