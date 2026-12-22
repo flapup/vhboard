@@ -267,7 +267,9 @@
     if (m) return memberReading(m);
     return s.replace(/さん$/, '');
   }
-  function zoomName(e) {
+  /* Zoomの表示名：手で直した名前があればそれを使い、なければ命名規則で自動で作る */
+  function zoomName(e) { return (e.zoomManual && String(e.zoomManual).trim()) || zoomAuto(e); }
+  function zoomAuto(e) {
     var nm = nospace(e.name), cat = e.category || '', han = half(e.han || '*') || '*';
     var p = prefixOf(e);
     if (e.type === '代理') return '代理人/' + han + '/' + nm + '/' + cat;
@@ -902,7 +904,11 @@
       '<div class="two"><div class="field"><label>担当ビジホス</label><select name="host">' + opt(hosts, v('host'), e.hostName ? e.hostName + '（メンバーDBにない名前）' : '未定') + '</select></div>' +
       '<div class="field"><label>担当グリーター</label><select name="greeter">' + opt(greeters, v('greeter'), '未定') + '</select></div></div>' +
       '<div class="field"><label class="chk"><input type="checkbox" name="cancel"' + (v('cancel') ? ' checked' : '') + '>キャンセル（読み上げと人数から外す）</label></div>' +
-      '<div class="field"><span class="lbl">Zoomの表示名（自動）</span><div class="detail-text" id="zoomPreview">' + esc(zoomName(e)) + '</div></div>' +
+      '<div class="field"><label for="zoomInput">Zoomの表示名<span id="zoomMode" class="note" style="margin:0 0 0 6px;font-weight:400">' + (e.zoomManual ? '（手で直した名前）' : '（自動）') + '</span></label>' +
+      '<div class="inline"><input type="text" name="zoom" id="zoomInput" value="' + esc(dr.zoom != null ? dr.zoom : zoomName(Object.assign({}, e, dr))) + '" autocomplete="off">' +
+      '<button class="btn small" type="button" id="zoomCopy">' + ic('copy') + 'コピー</button>' +
+      '<button class="btn small" type="button" id="zoomAuto"' + (e.zoomManual || dr.zoom != null ? '' : ' hidden') + '>自動に戻す</button></div>' +
+      '<p class="note" style="margin:4px 0 0">番号・班・名前・カテゴリーから自動で作ります。直すと、その名前がグリーター資料にも出ます。</p></div>' +
       (canSee('contact') ? '<div class="two"><div class="field"><label>電話番号</label><input type="tel" name="phone" value="' + esc(v('phone')) + '"></div><div class="field"><label>メール</label><input type="email" name="email" value="' + esc(v('email')) + '"></div></div>' : lockNote('電話番号・メール')) +
       (canSee('tempPre') ? '<div class="field"><label>事前の温度感</label><select name="tempPre">' + opt(['A', 'B', 'C', 'D', '-', '*'], v('tempPre'), '―') + '</select></div>' : lockNote('事前の温度感')) +
       (canSee('detail') ? '<div class="field"><label>①〜⑩・ビジホス記入欄</label><textarea name="detail" rows="6">' + esc(v('detail')) + '</textarea></div>' : lockNote('①〜⑩（家族構成など）')) +
@@ -910,10 +916,16 @@
     openSheet(isNew ? '参加者を追加' : (e.num ? e.num + ' ' : '') + e.name, h, function (body) {
       var f = $('#entryForm', body);
       if (focus === 'num') setTimeout(function () { f.num.focus(); f.num.select(); }, 250);
+      var zi = $('#zoomInput', body), zAuto = $('#zoomAuto', body), zMode = $('#zoomMode', body);
+      var zoomEdited = !!e.zoomManual || dr.zoom != null;
+      function autoNow() { var tmp = Object.assign({}, e, dr); delete tmp.zoomManual; return zoomAuto(tmp); }
       f.addEventListener('input', function (ev) {
         var t = ev.target; if (!t.name) return; dr[t.name] = t.type === 'checkbox' ? t.checked : t.value; drafts[e.id] = dr;
-        var tmp = Object.assign({}, e, dr); $('#zoomPreview', body).textContent = zoomName(tmp);
+        if (t.name === 'zoom') { zoomEdited = true; zAuto.hidden = false; zMode.textContent = '（手で直した名前）'; return; }
+        if (!zoomEdited) zi.value = autoNow();
       });
+      $('#zoomCopy', body).onclick = function () { copyText(zi.value, 'Zoomの表示名をコピーしました'); };
+      zAuto.onclick = function () { zoomEdited = false; delete dr.zoom; dr.zoomReset = true; drafts[e.id] = dr; zi.value = autoNow(); zAuto.hidden = true; zMode.textContent = '（自動）'; };
       f.addEventListener('change', function (ev) { if (ev.target.name === 'type') { dr.type = ev.target.value; drafts[e.id] = dr; closeSheet(true); openEntry(isNew ? null : id); } });
       var na = $('#numAuto', body); if (na) na.onclick = function () { e.numManual = false; e.num = ''; delete dr.num; assignNumbers(e.meetingId); save(); closeSheet(true); render(); openEntry(id); };
       $('#entryCancel', body).onclick = function () { closeSheet(); };
@@ -924,6 +936,9 @@
         e.typeOk = !!fd.get('typeOk'); e.kanaOk = !!fd.get('kanaOk'); e.cancel = !!fd.get('cancel');
         if (e.host && member(e.host)) e.hostName = '';
         if (dr.num != null) e.numManual = !!e.num;
+        var zv = String(fd.get('zoom') || '').trim(), za = zoomAuto(Object.assign({}, e, { zoomManual: '' }));
+        if (dr.zoomReset && dr.zoom == null) delete e.zoomManual;
+        if (dr.zoom != null) { if (!zv || zv === za) delete e.zoomManual; else e.zoomManual = zv; }
         if (isNew) { if (!e.name) { toast('名前を入れてください'); return; } data.entries.push(e); }
         delete drafts[e.id];
         assignNumbers(e.meetingId); save(); closeSheet(true); render(); toast('保存しました');
