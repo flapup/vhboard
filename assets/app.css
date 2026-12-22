@@ -550,8 +550,8 @@ body.no-scroll { overflow: hidden; }
 
 /* 定例会の中の枠は暗めのグレー、参加者欄は白、カードはクリーム色 */
 .panel[data-panel="list"] { background: #fff; }
-.panel[data-panel="list"] .card { background: #FFF8E6; border-color: #EADCB8; padding-right: 44px; }
-.panel[data-panel="list"] .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.10); }
+.panel[data-panel="list"] .card { background: #EDECE9; border: 0; border-left: 4px solid #9B9A97; border-radius: 8px; padding-right: 44px; }
+.panel[data-panel="list"] .card:hover { background: #E6E5E1; box-shadow: none; }
 .panel[data-panel="list"] .section-label { color: #37352F; }
 .card-menu { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #6B6A66; cursor: pointer; }
 .card-menu:hover { background: rgba(0,0,0,.06); color: #37352F; }
@@ -560,25 +560,45 @@ body.no-scroll { overflow: hidden; }
 
 /* 見出しの左に開け閉めボタン、題の前にアイコンを置くパネル（白いカードに薄い影） */
 .pcard { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 18px; }
-.pcard-head { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; cursor: pointer; }
+.pcard-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px; cursor: pointer; }
 .pc-toggle { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #F1F1EF; color: #55534E; display: grid; place-items: center; padding: 0; cursor: pointer; }
 .pc-toggle:hover { background: #E9E9E7; }
 .pc-toggle svg.ic { transition: transform .2s; transform: rotate(90deg); }
 .pcard.closed .pc-toggle svg.ic { transform: none; }
 .pc-text { flex: 1; min-width: 0; }
-.pc-text h3 { margin: 0; min-height: 34px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pc-icon { flex: none; display: inline-grid; place-items: center; color: #37352F; }
+.pc-text h3 { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+/* アイコンは色の付いた四角に入れて、題の左に置く */
+.pc-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
 .pc-icon svg.ic { width: 22px; height: 22px; }
-.pc-icon.tone-orange { color: #C4590D; }
-.pc-icon.tone-green { color: #2B593F; }
+.pc-icon.tone-gray { background: #E3E2E0; color: #55534E; }
+.pc-icon.tone-yellow { background: #FBEDB5; color: #8A6A00; }
+.pc-icon.tone-orange { background: #FADEC9; color: #C4590D; }
+.pc-icon.tone-green { background: #DBEDDB; color: #2B593F; }
+.pc-icon.tone-blue { background: #D3E5EF; color: #28456C; }
 .pc-text p { margin: 2px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
 .pc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; padding-top: 0; }
 .pcard .panel-body { padding: 0 20px 20px; }
 @media (max-width: 700px) {
   .pcard-head { flex-wrap: wrap; gap: 10px; padding: 14px; }
   .pc-text h3 { font-size: 16px; }
-  .pc-tools { width: 100%; justify-content: flex-start; padding-left: 44px; }
+  .pc-icon { width: 38px; height: 38px; }
+  .pc-tools { width: 100%; justify-content: flex-start; padding-left: 92px; }
   .pcard .panel-body { padding: 0 14px 14px; }
 }
 }
 .sub-wrap .panel { border: 0; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+
+/* 参加者の中の、ビジター・ゲスト・代理・キャンセルのまとまり（見本どおり、開け閉めボタン＋アイコン＋名前と人数） */
+.lgroup { border-top: 1px solid var(--line); }
+.lgroup:first-child { border-top: 0; }
+.lg-head { display: flex; align-items: center; gap: 10px; padding: 14px 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.lg-toggle { flex: none; width: 30px; height: 30px; border: 0; border-radius: 8px; background: #F1F1EF; color: #55534E; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.lg-toggle:hover { background: #E9E9E7; }
+.lg-toggle svg.ic { transition: transform .2s; transform: rotate(90deg); }
+.lgroup.closed .lg-toggle svg.ic { transform: none; }
+.lg-icon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: #E3E2E0; color: #55534E; }
+.lg-icon svg.ic { width: 18px; height: 18px; }
+.lg-name { font-weight: 700; font-size: 16px; }
+.lg-count { color: var(--sub); font-size: 14px; }
+.lg-body { padding-bottom: 14px; }
+.lgroup.closed .lg-body { display: none; }

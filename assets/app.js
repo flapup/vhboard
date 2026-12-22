@@ -651,7 +651,8 @@
   function panelCard(id, title, count, body, opt, closed) {
     return '<section class="panel pcard' + (closed ? ' closed' : '') + '" data-panel="' + id + '">' +
       '<div class="pcard-head"><button class="toggle pc-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
-      '<div class="pc-text"><h3><span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
+      '<span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' +
+      '<div class="pc-text"><h3>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
       (opt.tools ? '<div class="pc-tools">' + opt.tools + '</div>' : '') + '</div>' +
       '<div class="panel-body">' + body + '</div></section>';
   }
@@ -915,7 +916,7 @@
         '<button class="btn small" data-ok="' + e.id + '" type="button">' + ic('check') + '確認済みにする</button></div>';
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
     h += panel('checks', '確認が要る人', checks.length, checkBody,
-      { icon: 'alert', tone: checks.length ? 'orange' : 'green', desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
+      { icon: 'alert', tone: 'yellow', desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
 
     var tools = mt.vhFixed
       ? '<span class="tag t-ok">' + ic('lockfix') + 'VH番号 確定済み</span>'
@@ -927,9 +928,14 @@
       ['代理', list.filter(function (e) { return !e.cancel && e.type === '代理'; })],
       ['キャンセル', cancels]
     ];
+    var gst = panelState();
     var body = groups.map(function (g) {
         if (!g[1].length) return '';
-        return '<div class="section-label">' + g[0] + '（' + g[1].length + '名）</div><div class="cards">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div>';
+        var k = 'lg-' + g[0], closed = gst[k] ? gst[k] === 'closed' : g[0] === 'キャンセル';
+        return '<div class="lgroup' + (closed ? ' closed' : '') + '" data-lg="' + g[0] + '">' +
+          '<div class="lg-head"><button class="lg-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + g[0] + 'を' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
+          '<span class="lg-icon">' + ic(g[0] === 'ゲスト' ? 'users' : 'user') + '</span><span class="lg-name">' + g[0] + '</span><span class="lg-count">' + g[1].length + '名</span></div>' +
+          '<div class="cards lg-body">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div></div>';
       }).join('');
     h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body,
       { icon: 'users', tone: 'blue', tools: tools, desc: '押すと詳しく見られます。右の ≡ か長押しで、編集・削除・キャンセル・確認済み・番号の直しができます（* は手で直した番号）' });
@@ -942,6 +948,14 @@
       meeting().vhFixed = true; assignNumbers(); save(); render(); toast('VH番号を確定しました。このあとの追加は続きの番号、キャンセルは欠番になります');
     };
     $('#addEntry').onclick = function () { openEntry(null); };
+    // ビジター・ゲスト・代理・キャンセルのまとまりごとに開け閉め（見出しのどこを押してもよい）
+    $$('.lg-head').forEach(function (hd) {
+      hd.onclick = function () {
+        var g = hd.closest('.lgroup'), st = panelState(), c = !g.classList.contains('closed'), t = $('.lg-toggle', hd), name = g.dataset.lg;
+        g.classList.toggle('closed', c); t.setAttribute('aria-expanded', String(!c)); t.setAttribute('aria-label', name + 'を' + (c ? '開く' : '閉じる'));
+        st['lg-' + name] = c ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
+      };
+    });
     $$('[data-ok]').forEach(function (b) {
       b.onclick = function (ev) { ev.stopPropagation(); var e = getEntry(b.dataset.ok); e.kanaOk = true; e.typeOk = true; save(); render(); toast(e.name + 'さんを確認済みにしました'); };
     });
