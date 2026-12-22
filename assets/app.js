@@ -663,8 +663,9 @@
   }
   /* 左に開け閉めのボタンとアイコン、見出しの下に説明を置くパネル（opt: { icon, tone, desc, tools }） */
   function panelCard(id, title, count, body, opt, closed) {
-    return '<section class="panel pcard' + (closed ? ' closed' : '') + '" data-panel="' + id + '">' +
-      '<div class="pcard-head"><button class="toggle pc-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
+    if (opt.noToggle) closed = false; // 開け閉めなし（いつも開いている）
+    return '<section class="panel pcard' + (closed ? ' closed' : '') + (opt.noToggle ? ' no-toggle' : '') + '" data-panel="' + id + '">' +
+      '<div class="pcard-head">' + (opt.noToggle ? '' : '<button class="toggle pc-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>') +
       '<span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' +
       '<div class="pc-text"><h3>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
       (opt.tools ? '<div class="pc-tools">' + opt.tools + '</div>' : '') + '</div>' +
@@ -976,7 +977,7 @@
         '<button class="btn small" data-ok="' + e.id + '" type="button">' + ic('check') + '確認済みにする</button></div>';
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
     h += panel('checks', '確認が要る人', checks.length, checkBody,
-      { icon: 'alert', tone: 'yellow', desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
+      { icon: 'alert', tone: 'yellow', noToggle: true, desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
 
     var vh = mt.vhFixed
       ? '<span class="tag t-ok lg-vh">' + ic('lockfix') + 'VH番号 確定済み</span>'
