@@ -695,3 +695,7 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .dt-row { padding: 0; gap: 0; align-items: stretch; }
 .dt-row dt { background: #F1F1EF; padding: 10px 12px; display: flex; align-items: center; border-right: 1px solid var(--line); }
 .dt-row dd { padding: 9px 12px; }
+
+/* 定例会のポップアップの中身に、左右の余白を持たせる */
+.mt-sheet .sheet-body { padding-left: 32px; padding-right: 32px; }
+@media (max-width: 700px) { .mt-sheet .sheet-body { padding-left: 14px; padding-right: 14px; } }

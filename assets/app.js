@@ -131,9 +131,23 @@
     d.imported = false;
     return d;
   }
+  /* サイボウズのCSVは、Shift_JISにない字（椋など）を「&#15240;」のような文字参照で書き出すので、元の字に戻す */
+  function unref(v) {
+    if (typeof v !== 'string' || v.indexOf('&#') < 0) return v;
+    return v.replace(/&#(x[0-9a-fA-F]+|\d+);/g, function (m, n) {
+      var c = n[0] === 'x' || n[0] === 'X' ? parseInt(n.slice(1), 16) : parseInt(n, 10);
+      return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
+    });
+  }
+  var REF_FIELDS = ['name', 'kana', 'sponsor', 'company', 'category', 'chapter', 'region', 'detail', 'hostName', 'greeterName', 'zoomManual', 'after', 'next'];
+  function fixRefs(d) {
+    (d.entries || []).forEach(function (e) { REF_FIELDS.forEach(function (k) { if (typeof e[k] === 'string') e[k] = unref(e[k]); }); });
+    (d.members || []).forEach(function (m) { ['name', 'kana', 'category'].forEach(function (k) { if (typeof m[k] === 'string') m[k] = unref(m[k]); }); });
+    return d;
+  }
   function load() {
     var mine = lsGet(MINE_KEY);
-    if (mine) { try { var m = JSON.parse(mine); if (m && m.entries) { m.mine = true; return m; } } catch (e) { } }
+    if (mine) { try { var m = JSON.parse(mine); if (m && m.entries) { m.mine = true; return fixRefs(m); } } catch (e) { } }
     var raw = lsGet(STORE_KEY);
     if (raw) { try { var d = JSON.parse(raw); if (d && d.entries && !d.imported) return d; } catch (e) { } }
     return fresh();
@@ -226,7 +240,7 @@
       data.meetings = r.meetings; data.entries = r.entries; data.scripts = r.scripts || {}; data.baseline = r.baseline || {};
       data.baseAttendance = r.baseAttendance || {}; data.lastFetch = r.lastFetch || {};
       if (r.settings) data.settings = Object.assign(clone(DEFAULT_SETTINGS), r.settings);
-      data.members = r.members || []; data.memberTotal = r.memberTotal || data.members.length;
+      data.members = r.members || []; data.memberTotal = r.memberTotal || data.members.length; fixRefs(data);
       data.attendance = {}; data.meetings.forEach(function (m) { data.attendance[m.id] = { absent: [], dairi: [] }; });
       relink();
       if (data.currentMeetingId && !meeting(data.currentMeetingId)) { data.currentMeetingId = ''; data.openMeeting = false; }
@@ -331,7 +345,7 @@
     entriesOf(mid).forEach(function (e) {
       var b = base[e.id];
       if (!b) { out[e.id] = { kind: 'new', fields: [] }; return; }
-      var f = WATCH.filter(function (k) { return String(b[k] || '') !== String(e[k] || ''); });
+      var f = WATCH.filter(function (k) { return unref(String(b[k] || '')) !== unref(String(e[k] || '')); });
       if (f.length) out[e.id] = { kind: 'changed', fields: f, before: b };
     });
     return out;
@@ -1414,8 +1428,8 @@
     '.doc-head{border-bottom:2px solid #D9730D;padding-bottom:4px;margin-bottom:8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}' +
     '.doc-head h1{font-size:15pt;margin:0;line-height:1.3}.doc-head h1 small{font-size:10.5pt;font-weight:700;margin-left:10px}' +
     '.doc-head .meta{font-size:8.5pt;color:#787774;text-align:right;line-height:1.4}' +
-    '.sec{margin:0 0 8px}' +
-    '.sec h2{font-size:9.5pt;color:#D9730D;margin:0 0 3px;padding:1px 0 1px 7px;border-left:3px solid #D9730D;line-height:1.5;break-after:avoid;page-break-after:avoid}' +
+    '.sec{margin:0 0 16px}.sec:last-child{margin-bottom:0}' +
+    '.sec h2{font-size:9.5pt;color:#D9730D;margin:0 0 5px;padding:1px 0 1px 7px;border-left:3px solid #D9730D;line-height:1.5;break-after:avoid;page-break-after:avoid}' +
     '.sec h2 .hint{display:inline;font-weight:400;margin-left:8px}' +
     '.sec p{margin:0 0 3px}' +
     '.hint{font-size:8.5pt;color:#787774;margin:0 0 3px}' +
@@ -1697,7 +1711,7 @@
       else cur += ch;
     }
     if (cur || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter(function (r) { return r.length > 3; });
+    return rows.filter(function (r) { return r.length > 3; }).map(function (r) { return r.map(unref); });
   }
   function typeFrom(k) {
     k = k || '';
@@ -1860,7 +1874,7 @@
       else cur += ch;
     }
     if (cur || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim(); }); }).map(function (r) { return r.map(unref); });
   }
   var COL_LABEL = { name: '氏名', kana: 'ふりがな', category: 'カテゴリー', han: '班', num: 'メンバー番号', status: '在籍状況', phone: '電話番号', roles: '役職' };
   function memberImportPanel() {
