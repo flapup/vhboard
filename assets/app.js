@@ -641,9 +641,19 @@
   function panelState() { try { return JSON.parse(lsGet(PANEL_KEY) || '{}'); } catch (e) { return {}; } }
   function panel(id, title, count, body, tools) {
     var closed = panelState()[id] === 'closed';
+    if (tools && typeof tools === 'object') return panelCard(id, title, count, body, tools, closed);
     return '<section class="panel' + (closed ? ' closed' : '') + '" data-panel="' + id + '">' +
       '<div class="panel-head"><h3>' + title + '</h3>' + (count != null ? '<span class="count">（' + count + '）</span>' : '') +
       '<span class="spacer"></span>' + (tools || '') + '<button class="toggle" type="button">' + (closed ? '開く' : '閉じる') + '</button></div>' +
+      '<div class="panel-body">' + body + '</div></section>';
+  }
+  /* 左に開け閉めのボタンとアイコン、見出しの下に説明を置くパネル（opt: { icon, tone, desc, tools }） */
+  function panelCard(id, title, count, body, opt, closed) {
+    return '<section class="panel pcard' + (closed ? ' closed' : '') + '" data-panel="' + id + '">' +
+      '<div class="pcard-head"><button class="toggle pc-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
+      '<span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' +
+      '<div class="pc-text"><h3>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
+      (opt.tools ? '<div class="pc-tools">' + opt.tools + '</div>' : '') + '</div>' +
       '<div class="panel-body">' + body + '</div></section>';
   }
   function bindPanels() {
@@ -651,8 +661,14 @@
       b.onclick = function () {
         var p = b.closest('.panel'); var st = panelState();
         var closed = !p.classList.contains('closed'); p.classList.toggle('closed', closed);
-        b.textContent = closed ? '開く' : '閉じる'; st[p.dataset.panel] = closed ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
+        if (b.classList.contains('pc-toggle')) { b.setAttribute('aria-expanded', String(!closed)); b.setAttribute('aria-label', closed ? '開く' : '閉じる'); }
+        else b.textContent = closed ? '開く' : '閉じる';
+        st[p.dataset.panel] = closed ? 'closed' : 'open'; lsSet(PANEL_KEY, JSON.stringify(st));
       };
+    });
+    // 見出しのところを押しても開け閉めできる（ボタンやリンクは除く）
+    $$('.pcard-head').forEach(function (h) {
+      h.onclick = function (ev) { if (ev.target.closest('button, a, input, select, label')) return; var t = $('.pc-toggle', h); if (t) t.click(); };
     });
   }
 
@@ -899,7 +915,8 @@
         (sp && sp.phone ? '<a class="tel" href="tel:' + esc(sp.phone) + '">' + ic('phone') + esc(sp.phone) + '</a>' : '<span class="note">紹介者の電話番号なし</span>') +
         '<button class="btn small" data-ok="' + e.id + '" type="button">' + ic('check') + '確認済みにする</button></div>';
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
-    h += panel('checks', ic('alert') + '確認が要る人', checks.length, '<p class="note">ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします。</p>' + checkBody);
+    h += panel('checks', '確認が要る人', checks.length, checkBody,
+      { icon: 'alert', tone: checks.length ? 'orange' : 'green', desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
 
     var tools = mt.vhFixed
       ? '<span class="tag t-ok">' + ic('lockfix') + 'VH番号 確定済み</span>'
@@ -911,12 +928,12 @@
       ['代理', list.filter(function (e) { return !e.cancel && e.type === '代理'; })],
       ['キャンセル', cancels]
     ];
-    var body = '<p class="note">押すと詳しく見られます。右の ≡ か長押しで、編集・削除・キャンセル・確認済み・番号の直しができます。番号は自動で振り、必要なら手で直せます（* が手で直した番号）。</p>' +
-      groups.map(function (g) {
+    var body = groups.map(function (g) {
         if (!g[1].length) return '';
         return '<div class="section-label">' + g[0] + '（' + g[1].length + '名）</div><div class="cards">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div>';
       }).join('');
-    h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body, tools);
+    h += panel('list', kiOf(mt.date) + '期　' + fmtDate(mt.date) + (mt.no ? ' 第' + mt.no + '回' : '') + 'の参加者', list.length + '名', body,
+      { icon: 'users', tone: 'blue', tools: tools, desc: '押すと詳しく見られます。右の ≡ か長押しで、編集・削除・キャンセル・確認済み・番号の直しができます（* は手で直した番号）' });
     return h;
   }
 
