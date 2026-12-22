@@ -541,9 +541,11 @@ body.no-scroll { overflow: hidden; }
 .mt-sheet .sheet-head { background: var(--bg); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .mt-sheet.full .sheet-head { border-radius: 0; }
 
-/* 中のメニュー（参加者・担当決め・読み上げ・グリーター）と中身をひとつの枠にまとめ、つながりを見せる */
-.sub-wrap { background: #C9C6BF; border: 1px solid #B5B1A9; border-radius: 14px; padding: 8px; }
-.sub-wrap > .subtabs { margin-bottom: 10px; border-color: #B5B1A9; }
+/* 中のメニュー（参加者・担当決め・読み上げ・グリーター）：地の色は付けず、白い帯に黒い選択 */
+.sub-wrap { background: none; border: 0; padding: 0; }
+.sub-wrap > .subtabs { margin-bottom: 14px; border: 0; border-radius: 16px; padding: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.sub-wrap > .subtabs button { padding: 12px 12px; font-size: 15px; border-radius: 12px; }
+.sub-wrap > .subtabs .sub-ink { top: 6px; bottom: 6px; border-radius: 12px; background: #1F1F1F; }
 .sub-wrap > #subBody > :last-child { margin-bottom: 0; }
 
 /* 定例会の中の枠は暗めのグレー、参加者欄は白、カードはクリーム色 */
@@ -556,28 +558,27 @@ body.no-scroll { overflow: hidden; }
 .card-menu .ic { width: 18px; height: 18px; }
 .menu button.danger { color: #C4554D; }
 
-/* 見出しの左に開け閉めボタンとアイコンを置くパネル */
-.pcard { border-radius: 16px; overflow: hidden; }
-.pcard-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
-.pcard:not(.closed) .pcard-head { border-bottom: 1px solid var(--line); }
-.pc-toggle { flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #F1F1EF; color: #55534E; display: grid; place-items: center; padding: 0; cursor: pointer; }
+/* 見出しの左に開け閉めボタン、題の前にアイコンを置くパネル（白いカードに薄い影） */
+.pcard { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 18px; }
+.pcard-head { display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; cursor: pointer; }
+.pc-toggle { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: #F1F1EF; color: #55534E; display: grid; place-items: center; padding: 0; cursor: pointer; }
 .pc-toggle:hover { background: #E9E9E7; }
 .pc-toggle svg.ic { transition: transform .2s; transform: rotate(90deg); }
 .pcard.closed .pc-toggle svg.ic { transform: none; }
-.pc-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
-.pc-icon svg.ic { width: 22px; height: 22px; }
-.pc-icon.tone-gray { background: #E3E2E0; color: #55534E; }
-.pc-icon.tone-orange { background: #FADEC9; color: #C4590D; }
-.pc-icon.tone-green { background: #DBEDDB; color: #2B593F; }
-.pc-icon.tone-blue { background: #D3E5EF; color: #28456C; }
 .pc-text { flex: 1; min-width: 0; }
-.pc-text h3 { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.pc-text p { margin: 2px 0 0; font-size: 13px; color: var(--sub); line-height: 1.5; }
-.pc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.pcard .panel-body { padding-top: 14px; }
+.pc-text h3 { margin: 0; min-height: 34px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pc-icon { flex: none; display: inline-grid; place-items: center; color: #37352F; }
+.pc-icon svg.ic { width: 22px; height: 22px; }
+.pc-icon.tone-orange { color: #C4590D; }
+.pc-icon.tone-green { color: #2B593F; }
+.pc-text p { margin: 2px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
+.pc-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; padding-top: 0; }
+.pcard .panel-body { padding: 0 20px 20px; }
 @media (max-width: 700px) {
-  .pcard-head { flex-wrap: wrap; gap: 10px; padding: 12px; }
-  .pc-icon { width: 38px; height: 38px; }
+  .pcard-head { flex-wrap: wrap; gap: 10px; padding: 14px; }
   .pc-text h3 { font-size: 16px; }
-  .pc-tools { width: 100%; justify-content: flex-start; padding-left: 46px; }
+  .pc-tools { width: 100%; justify-content: flex-start; padding-left: 44px; }
+  .pcard .panel-body { padding: 0 14px 14px; }
 }
+}
+.sub-wrap .panel { border: 0; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }

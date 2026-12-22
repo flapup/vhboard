@@ -651,8 +651,7 @@
   function panelCard(id, title, count, body, opt, closed) {
     return '<section class="panel pcard' + (closed ? ' closed' : '') + '" data-panel="' + id + '">' +
       '<div class="pcard-head"><button class="toggle pc-toggle" type="button" aria-expanded="' + (!closed) + '" aria-label="' + (closed ? '開く' : '閉じる') + '">' + ic('chev') + '</button>' +
-      '<span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' +
-      '<div class="pc-text"><h3>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
+      '<div class="pc-text"><h3><span class="pc-icon tone-' + (opt.tone || 'gray') + '">' + ic(opt.icon || 'users') + '</span>' + title + (count != null ? '<span class="count">（' + count + '）</span>' : '') + '</h3>' + (opt.desc ? '<p>' + opt.desc + '</p>' : '') + '</div>' +
       (opt.tools ? '<div class="pc-tools">' + opt.tools + '</div>' : '') + '</div>' +
       '<div class="panel-body">' + body + '</div></section>';
   }
