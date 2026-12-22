@@ -737,3 +737,12 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .inp-icon > svg.ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--sub); pointer-events: none; }
 .inp-icon > .inp { padding-left: 40px; }
 .filter-actions { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
+
+/* 定例会のタブ：薄いグレーの帯に等幅で並べ、選んでいるものだけ白く浮かせる（FLAPUPボードの見本）。アイコンは見本に合わせて出さない */
+.sub-wrap > .subtabs { background: #E3E2DF; box-shadow: none; border: 0; border-radius: 12px; padding: 4px; gap: 0; }
+.sub-wrap > .subtabs button { flex: 1 1 0; min-width: 0; padding: 10px 8px; border-radius: 9px; font-size: 15px; font-weight: 700; color: #6B6A66; }
+.sub-wrap > .subtabs button svg.ic { display: none; }
+.sub-wrap > .subtabs button[aria-selected="true"], .sub-wrap > .subtabs button.hover { color: #2F2E2B; }
+.sub-wrap > .subtabs:has(button.hover) button[aria-selected="true"]:not(.hover) { color: #6B6A66; }
+.sub-wrap > .subtabs .sub-ink { top: 4px; bottom: 4px; border-radius: 9px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+@media (max-width: 600px) { .sub-wrap > .subtabs button { font-size: 13px; padding: 9px 4px; } }
