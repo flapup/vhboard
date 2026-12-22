@@ -50,6 +50,7 @@
 
   /* ---------- 小さな道具 ---------- */
   var ICONS = {
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
@@ -466,9 +467,9 @@
 
   /* ---------- 画面の土台 ---------- */
   var TABS = ['meetings', 'follow', 'import', 'settings'];
-  var SUBS = ['list', 'assign', 'script', 'greeter'];
-  var SUB_LABEL = { list: '参加者', assign: '担当決め', script: '読み上げ', greeter: 'グリーター' };
-  var SUB_ICON = { list: 'users', assign: 'shuffle', script: 'mic', greeter: 'door' };
+  var SUBS = ['summary', 'list', 'assign', 'script', 'greeter'];
+  var SUB_LABEL = { summary: '概要', list: '参加者', assign: '担当決め', script: '読み上げ', greeter: 'グリーター' };
+  var SUB_ICON = { summary: 'chart', list: 'users', assign: 'shuffle', script: 'mic', greeter: 'door' };
   var PAGE_TITLE = { meetings: '定例会', follow: '後追い', import: '取り込み', settings: '設定' };
   function visibleSubs() { return SUBS.slice(); }
   function openMeetingPage(mid, sub) {
@@ -883,7 +884,7 @@
     h += '<div class="sub-wrap"><div class="subtabs" role="tablist">' + subs.map(function (x) {
       return '<button type="button" role="tab" data-sub="' + x + '" aria-selected="' + (x === data.sub) + '">' + ic(SUB_ICON[x]) + SUB_LABEL[x] + '</button>';
     }).join('') + '<span class="sub-ink" id="subInk"></span></div>';
-    h += '<div id="subBody">' + { list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
+    h += '<div id="subBody">' + { summary: function () { return tallyHtml(meeting()); }, list: renderList, assign: renderAssign, script: renderScript, greeter: renderGreeter }[data.sub]() + '</div></div>';
     return h;
   }
   /* 総勢・人数・欠席者（参加者のタブで、確認が要る人とビジターの間に出す） */
@@ -997,7 +998,6 @@
     }).join('') : '<div class="empty">確認が要る人はいません。</div>';
     h += panel('checks', '確認が要る人', checks.length, checkBody,
       { icon: 'alert', tone: 'yellow', noToggle: true, desc: 'ふりがなと区分は、紹介者（スポンサー）に電話で確かめてから「確認済み」にします' });
-    h += tallyHtml(mt);
 
     var vh = mt.vhFixed
       ? '<span class="tag t-ok lg-vh">' + ic('lockfix') + 'VH番号 確定済み</span>'
