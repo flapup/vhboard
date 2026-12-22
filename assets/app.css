@@ -691,3 +691,7 @@ h3.lg-name { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 700
 .check-name:hover { background: #F1F1EF; }
 .check-name:hover b { text-decoration: underline; }
 .check-name svg.ic { width: 15px; height: 15px; color: var(--sub); align-self: center; margin-left: 4px; }
+/* 詳細の表：左の項目名の列を薄いグレーにする */
+.dt-row { padding: 0; gap: 0; align-items: stretch; }
+.dt-row dt { background: #F1F1EF; padding: 10px 12px; display: flex; align-items: center; border-right: 1px solid var(--line); }
+.dt-row dd { padding: 9px 12px; }
