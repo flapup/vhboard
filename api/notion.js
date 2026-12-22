@@ -11,7 +11,9 @@ const DEFAULT_IDS = {
   PAGE_DB: 'c19e2fd7d79b83faa22d0126a2e3939c'     // KW-DB_Page（ビジホス）
 };
 const SETTINGS_TITLE = 'ビジホスボードの設定（アプリ用）';
-const id_ = k => process.env[k] || DEFAULT_IDS[k];
+// 環境変数は、貼り付けたときに入りがちな前後の空白・改行を落として使う
+const env_ = k => String(process.env[k] || '').trim();
+const id_ = k => env_(k) || DEFAULT_IDS[k];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 module.exports = async function handler(req, res) {
@@ -20,9 +22,12 @@ module.exports = async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body || '{}'); } catch (e) { return res.status(200).json({ ok: false, error: 'bad_json' }); } }
   body = body || {};
-  const pass = process.env.APP_PASSCODE || '';
-  if (!pass || String(body.pass || '') !== pass) { await sleep(800); return res.status(200).json({ ok: false, error: 'passcode' }); }
-  if (!process.env.NOTION_TOKEN) return res.status(200).json({ ok: false, error: 'no_token' });
+  // Vercelの設定を確かめる（合言葉なしで呼べる。値そのものは返さない）
+  if (body.op === 'check') return res.status(200).json(await check());
+  const pass = env_('APP_PASSCODE');
+  if (!pass) return res.status(200).json({ ok: false, error: 'no_passcode' });
+  if (String(body.pass || '').trim() !== pass) { await sleep(800); return res.status(200).json({ ok: false, error: 'passcode' }); }
+  if (!env_('NOTION_TOKEN')) return res.status(200).json({ ok: false, error: 'no_token' });
   try {
     if (body.op === 'ping') return res.status(200).json({ ok: true });
     if (body.op === 'load') return res.status(200).json(await load());
@@ -38,7 +43,7 @@ async function api(method, path, body) {
   for (let i = 0; i < 5; i++) {
     const r = await fetch('https://api.notion.com/v1' + path, {
       method: method.toUpperCase(),
-      headers: { Authorization: 'Bearer ' + process.env.NOTION_TOKEN, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + env_('NOTION_TOKEN'), 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined
     });
     if (r.status === 429 || r.status >= 500) { await sleep(800 * (i + 1)); continue; }
@@ -220,4 +225,26 @@ function entryProps(e, meetingPage) {
     '①〜⑩': { rich_text: rt(e.detail || '') }, 'サイボウズから': { checkbox: !!e.imported },
     'アプリのデータ': { rich_text: rt(JSON.stringify(keep)) }
   };
+}
+
+/* ---------- 設定の確かめ（合言葉・鍵の中身は返さず、入っているか・形・つながるかだけ） ---------- */
+async function check() {
+  const rawPass = String(process.env.APP_PASSCODE || ''), rawTok = String(process.env.NOTION_TOKEN || '');
+  const pass = rawPass.trim(), tok = rawTok.trim();
+  const out = {
+    ok: true,
+    passcode: { set: !!pass, length: pass.length, extraSpaces: rawPass !== pass },
+    token: { set: !!tok, kind: /^ntn_/.test(tok) ? 'ntn_' : /^secret_/.test(tok) ? 'secret_' : (tok ? 'other' : ''), length: tok.length, extraSpaces: rawTok !== tok },
+    notion: '', visitorDb: ''
+  };
+  if (!tok) return out;
+  try {
+    const r = await fetch('https://api.notion.com/v1/users/me', { headers: { Authorization: 'Bearer ' + tok, 'Notion-Version': NOTION_VERSION } });
+    out.notion = r.status === 200 ? 'ok' : r.status === 401 ? 'invalid' : 'status_' + r.status;
+    if (r.status === 200) {
+      const q = await fetch('https://api.notion.com/v1/databases/' + id_('VISITOR_DB') + '/query', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' }, body: JSON.stringify({ page_size: 1 }) });
+      out.visitorDb = q.status === 200 ? 'ok' : q.status === 404 ? 'not_shared' : 'status_' + q.status;
+    }
+  } catch (e) { out.notion = 'unreachable'; }
+  return out;
 }

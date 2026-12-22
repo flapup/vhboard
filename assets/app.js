@@ -167,12 +167,12 @@
   }
   function gas(body) {
     var c = conn(); if (!c) return Promise.reject(new Error('つながっていません'));
-    body.pass = c.pass;
+    body.pass = String(c.pass || '').trim();
     return fetch(c.url, { method: 'POST', body: JSON.stringify(body) }) // text/plain で送り、事前確認（CORS）を出さない
       .then(function (r) { if (!r.ok && r.status === 404) throw new Error('受け口が見つかりません。Vercelで開いているか確かめてください'); return r.json(); })
       .then(function (r) { if (!r.ok) throw new Error(API_ERR[r.error] || r.error || '失敗しました'); return r; });
   }
-  var API_ERR = { passcode: '合言葉が違います', no_token: 'Notionの鍵（NOTION_TOKEN）が入っていません', busy: 'ほかの保存が終わるのを待っています。少しあとでもう一度' };
+  var API_ERR = { passcode: '合言葉が違います（Vercelの APP_PASSCODE と同じものを入れてください）', no_passcode: 'Vercelに合言葉（APP_PASSCODE）が入っていません。入れたあと Redeploy してください', no_token: 'Notionの鍵（NOTION_TOKEN）が入っていません', busy: 'ほかの保存が終わるのを待っています。少しあとでもう一度' };
   function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; var b = $('#demoBand'); if (b) renderTop(); }
   function syncLabel() {
     if (!conn() || !data.mine) return '';
@@ -2051,7 +2051,9 @@
         '<div class="form"><div class="field"><label>受け口のURL（ふだんは空のまま）</label><input type="url" id="connUrl" class="inp" placeholder="' + esc(same || 'https://…/api/notion') + '" value="' + esc(c.custom ? c.url : '') + '"></div>' +
         '<div class="field"><label>合言葉</label><input type="password" id="connPass" class="inp" autocomplete="off" value="' + esc(c.pass || '') + '"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="connGo">' + ic('refresh') + (conn() ? 'つなぎ直して読み込む' : 'つなぐ') + '</button>' +
-        (conn() ? '<button class="btn" type="button" id="connPush">' + ic('upload') + '今すぐ全部を保存し直す</button><button class="btn" type="button" id="connOff">' + ic('x') + 'つなぎを外す</button>' : '') + '</div>' +
+        (conn() ? '<button class="btn" type="button" id="connPush">' + ic('upload') + '今すぐ全部を保存し直す</button><button class="btn" type="button" id="connOff">' + ic('x') + 'つなぎを外す</button>' : '') +
+        '<button class="btn" type="button" id="connCheck">' + ic('check') + 'Vercelの設定を確かめる</button></div>' +
+        '<div id="connCheckOut" class="detail-text" style="margin-top:10px" hidden></div>' +
         (conn() ? '<p class="note" style="margin-top:10px">いまの状態：' + esc(syncLabel().trim() || '待機中') + '</p>' : '') + '</div>';
     }
     if (k === 'members' && data.mine) {
@@ -2105,8 +2107,23 @@
       if (url && !/^https:\/\//.test(url)) { toast('受け口のURLは https:// から入れてください（ふだんは空のままで大丈夫です）'); return; }
       if (!url && !sameSiteApi()) { toast('デモのページではつなげません。Vercelのビジホスボードから開いてください'); return; }
       if (!pass) { toast('合言葉を入れてください'); return; }
-      lsSet(CONN_KEY, JSON.stringify({ url: url, pass: pass }));
+      pass = pass.trim(); lsSet(CONN_KEY, JSON.stringify({ url: url, pass: pass }));
       busy(cg, 'つないでいます…', 300, function () { loadFromNotion({ toast: true }).then(function () { render(); }); });
+    };
+    var ck = $('#connCheck'); if (ck) ck.onclick = function () {
+      var url = ($('#connUrl').value.trim()) || (conn() && conn().url) || sameSiteApi(), out = $('#connCheckOut');
+      if (!url) { toast('デモのページでは確かめられません。Vercelのビジホスボードから開いてください'); return; }
+      out.hidden = false; out.textContent = '確かめています…';
+      fetch(url, { method: 'POST', body: JSON.stringify({ op: 'check' }) }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r || !r.passcode) throw new Error('old');
+        var p = r.passcode, t = r.token, lines = [];
+        lines.push(p.set ? '合言葉（APP_PASSCODE）：' + p.length + '文字 入っています' + (p.extraSpaces ? '（前後に空白か改行が混ざっていましたが、外して使います）' : '') : '合言葉（APP_PASSCODE）：入っていません');
+        lines.push(t.set ? 'Notionの鍵（NOTION_TOKEN）：' + (t.kind === 'other' ? 'ntn_ でも secret_ でもない形の' : t.kind + ' で始まる') + t.length + '文字 入っています' + (t.extraSpaces ? '（前後の空白・改行は外して使います）' : '') : 'Notionの鍵（NOTION_TOKEN）：入っていません');
+        if (t.set) lines.push(r.notion === 'ok' ? 'Notionの鍵：Notionで使えます' : r.notion === 'invalid' ? 'Notionの鍵：Notionが受け付けません。インテグレーションの「シークレット」をコピーし直してください' : 'Notionの鍵：Notionに確かめられませんでした（' + r.notion + '）');
+        if (r.notion === 'ok') lines.push(r.visitorDb === 'ok' ? 'ビジターのデータベース：読めます' : r.visitorDb === 'not_shared' ? 'ビジターのデータベース：見えません。Notionの「ビジホスボード」のページで、このインテグレーションをつないでください' : 'ビジターのデータベース：確かめられませんでした（' + r.visitorDb + '）');
+        lines.push('Vercelで値を直したときは、Deployments で Redeploy すると反映されます。');
+        out.textContent = lines.join('\n');
+      }).catch(function () { out.textContent = '確かめられませんでした。Vercelのビジホスボードが新しい版になっているか確かめてください'; });
     };
     var cp = $('#connPush'); if (cp) cp.onclick = function () { SYNC.last = null; runSync(); toast('全部を保存し直しています'); };
     var co = $('#connOff'); if (co) co.onclick = function () { try { localStorage.removeItem(CONN_KEY); } catch (e) { } setSync('off'); render(); toast('Notionとのつなぎを外しました。データはこの端末に残っています'); };
