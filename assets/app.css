@@ -202,10 +202,10 @@ table.rules th { background: var(--bg2); white-space: nowrap; }
 }
 .field textarea { min-height: 80px; resize: vertical; }
 .field .inline { display: flex; gap: 8px; align-items: center; }
-.field .inline > *:first-child { flex: 1; min-width: 0; }
+.field .inline > *:first-child { flex: 1; min-width: 120px; }
 .chk { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .chk input { width: 18px; height: 18px; accent-color: var(--key); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .hidden-info { background: var(--bg2); border-radius: 8px; padding: 8px 10px; color: var(--sub); font-size: 13px; display: flex; gap: 6px; align-items: center; }
 .detail-text { white-space: pre-wrap; background: var(--bg2); border-radius: 8px; padding: 10px; font-size: 14px; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; position: sticky; bottom: 0; background: var(--bg); padding-bottom: 6px; }

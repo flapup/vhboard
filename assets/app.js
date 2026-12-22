@@ -892,7 +892,7 @@
       '<label class="chk"><input type="checkbox" name="typeOk"' + (v('typeOk') ? ' checked' : '') + '>確認済み</label></div></div></div>' +
       '<div class="two"><div class="field"><label>名前</label><input type="text" name="name" value="' + esc(v('name')) + '"></div>' +
       '<div class="field"><label>ふりがな</label><div class="inline"><input type="text" name="kana" value="' + esc(v('kana')) + '">' +
-      '<label class="chk"><input type="checkbox" name="kanaOk"' + (v('kanaOk') ? ' checked' : '') + '>確認済み（サイボウズのふりがなは確認済みで入ります。怪しいときは外す）</label></div></div></div>' +
+      '<label class="chk"><input type="checkbox" name="kanaOk"' + (v('kanaOk') ? ' checked' : '') + '>確認済み</label></div><p class="note" style="margin:4px 0 0">サイボウズのふりがなは確認済みで入ります。怪しいときは外します。</p></div></div>' +
       '<div class="two"><div class="field"><label>カテゴリー</label><input type="text" name="category" value="' + esc(v('category')) + '"></div>' +
       '<div class="field"><label>班番号</label><input type="text" name="han" value="' + esc(v('han')) + '"></div></div>' +
       '<div class="two"><div class="field"><label>' + (v('type') === '代理' ? '代理元のメンバー' : '紹介者（スポンサー）') + '</label>' +
