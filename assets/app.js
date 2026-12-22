@@ -1438,8 +1438,8 @@
       if (b.k === 'p') return '<p>' + esc(b.t).replace(/\n/g, '<br>') + '</p>';
       if (b.k === 'counts') {
         var c = b.c;
-        return '<div class="counts"><div><span>ビジター</span> <b>' + c.visitor + '名</b></div><div><span>ゲスト</span> <b>' + c.guest + '名</b></div><div><span>代理</span> <b>' + c.dairi + '名</b></div><div><span>メンバー</span> <b>' + c.member + '名</b></div><div><span>総勢</span> <b>' + c.total + '名</b></div></div>' +
-          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
+        return '<div class="counts"><div><span>ビジター</span> <b>' + c.visitor + '名</b></div>' + (c.guest ? '<div><span>ゲスト</span> <b>' + c.guest + '名</b></div>' : '') + (c.dairi ? '<div><span>代理</span> <b>' + c.dairi + '名</b></div>' : '') + '<div><span>メンバー</span> <b>' + c.member + '名</b></div><div><span>総勢</span> <b>' + c.total + '名</b></div></div>' +
+          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名' + (c.dairi ? ' − 代理を出した人' + c.dairi + '名' : '') + '</p>';
       }
       if (b.k === 'person') {
         var who = paintRed(esc(redWho(b.who, b.red))); if (b.mark) who = '<mark>' + who + '</mark>';
@@ -1543,8 +1543,8 @@
       else if (b.k === 'p') out += '<p>' + esc(b.t).replace(/\n/g, '<br>') + '</p>';
       else if (b.k === 'counts') {
         var c = b.c, cell = function (l, n, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + l + '<b>' + n + '</b>名</td>'; };
-        out += '<table class="counts"><tr>' + cell('ビジター', c.visitor) + cell('ゲスト', c.guest) + cell('代理', c.dairi) + cell('メンバー', c.member) + cell('総勢', c.total, 'total') + '</tr></table>' +
-          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名 − 代理を出した人' + c.dairi + '名</p>';
+        out += '<table class="counts"><tr>' + cell('ビジター', c.visitor) + (c.guest ? cell('ゲスト', c.guest) : '') + (c.dairi ? cell('代理', c.dairi) : '') + cell('メンバー', c.member) + cell('総勢', c.total, 'total') + '</tr></table>' +
+          '<p class="hint">メンバー＝在籍' + c.enrolled + '名 − 欠席' + c.absent + '名' + (c.dairi ? ' − 代理を出した人' + c.dairi + '名' : '') + '</p>';
       }
       else if (b.k === 'person' && !rows.length) firstLong = String(b.who || '').length > 18;
       if (b.k === 'person') rows.push('<div class="prow"><span class="no">' + esc(b.num || '') + '</span>' + (b.sub ? '<span class="lead">' + esc(b.sub) + '</span>' : '') +
