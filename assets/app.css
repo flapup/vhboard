@@ -642,3 +642,24 @@ body.no-scroll { overflow: hidden; }
   .panel[data-panel="list"] .lg-body .card { padding: 12px 80px 12px 30px; }
   .panel[data-panel="list"] .lg-body .card::before { left: 12px; }
 }
+
+/* 区分のカードは濃いめのグレー、その中にビジター情報を白いカードで浮かせる。右上は枠付きの四角いボタン（見本：FLAPUPボードの右上） */
+.lgroup, .lgroup:first-child { background: #D6D4CF; box-shadow: none; }
+.lg-head .lg-toggle { background: rgba(255,255,255,.7); }
+.lg-head .lg-toggle:hover { background: #fff; }
+.lg-icon, .lg-name { color: #2F2E2B; }
+.lg-count { color: #5F5E5A; }
+.lg-body { border-top: 0; padding: 0 16px 16px; display: grid; gap: 12px; }
+.panel[data-panel="list"] .lg-body .card { background: #fff; border: 0; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 16px 124px 16px 18px; }
+.panel[data-panel="list"] .lg-body .card:last-child { border-bottom: 0; }
+.panel[data-panel="list"] .lg-body .card::before { content: none; }
+.panel[data-panel="list"] .lg-body .card:hover { background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.panel[data-panel="list"] .lg-body .card-acts { top: 12px; right: 12px; transform: none; gap: 8px; }
+.panel[data-panel="list"] .lg-body .card-edit, .panel[data-panel="list"] .lg-body .card-menu { width: 44px; height: 44px; border: 1px solid #E3E2E0; border-radius: 12px; background: #fff; color: #37352F; }
+.panel[data-panel="list"] .lg-body .card-edit:hover, .panel[data-panel="list"] .lg-body .card-menu:hover { background: #F7F7F5; }
+.panel[data-panel="list"] .lg-body .card-edit .ic, .panel[data-panel="list"] .lg-body .card-menu .ic { width: 22px; height: 22px; }
+@media (max-width: 700px) {
+  .lg-body { padding: 0 10px 10px; gap: 10px; }
+  .panel[data-panel="list"] .lg-body .card { padding: 12px 100px 12px 14px; }
+  .panel[data-panel="list"] .lg-body .card-edit, .panel[data-panel="list"] .lg-body .card-menu { width: 38px; height: 38px; border-radius: 10px; }
+}
