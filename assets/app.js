@@ -1365,7 +1365,7 @@
     var dairi = list.filter(function (e) { return e.type === '代理'; });
     var ge = list.filter(function (e) { return e.type === '他チャプター'; });
     var others = list.filter(function (e) { return isGuest(e) && e.type !== '他チャプター'; });
-    var omitCat = visitors.length >= 15;
+    var omitCat = visitors.length >= 15; // 15名以上は紹介者（〇〇さんご紹介）を省き、カテゴリーは読む
     var c = counts(mid);
     var B = [];
     function changed(e, f) { var x = d[e.id]; return x && (x.kind === 'new' || (x.fields && x.fields.indexOf(f) >= 0)); }
@@ -1374,12 +1374,12 @@
 
     B.push({ k: 'head', sec: 'open', t: 'あいさつ' });
     B.push({ k: 'p', t: t.open.replace('{チャプター}', CFG.chapterReading || CFG.chapterName || '') });
-    B.push({ k: 'head', sec: 'visitors', t: 'ビジターの紹介（' + visitors.length + '名）' + (omitCat ? '　15名以上なのでカテゴリーは読まない' : '') });
+    B.push({ k: 'head', sec: 'visitors', t: 'ビジターの紹介（' + visitors.length + '名）' + (omitCat ? '　15名以上なので紹介者は読まない' : '') });
     B.push({ k: 'hint', t: '返事がない場合は呼びかけない' });
     if (!visitors.length) B.push({ k: 'hint', t: '今回はビジターがいません' });
     visitors.forEach(function (e) {
       var sp = sponsorReading(e);
-      B.push({ k: 'person', num: e.num, sub: (sp ? sp + 'さんご紹介' : '') + (omitCat ? '' : '　' + (e.category || '')), who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
+      B.push({ k: 'person', num: e.num, sub: omitCat ? (e.category || '') : (sp ? sp + 'さんご紹介' : '') + '　' + (e.category || ''), who: kanaOf(e) + '　様', mark: changed(e, 'kana') || changed(e, 'name'), red: redOf(e) });
     });
     B.push({ k: 'p', t: t.visitorsEnd });
     if (dairi.length || ge.length || others.length) {
