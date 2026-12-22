@@ -7,6 +7,7 @@
   var DEMO = window.VHB_DEMO;
   var STORE_KEY = 'vhboard-demo-v3';
   var MINE_KEY = 'vhboard-mine-v1'; // 自分用（本物のデータ）。この端末のブラウザにだけ保存し、どこにも送らない
+  var CONN_KEY = 'vhboard-notion'; // Notionとのつなぎ（GASのURLと合言葉）。この端末にだけ置く
   var MEMBER_ROLES = ['ビジホス', 'グリーター', 'ビジホスリーダー', 'オープンネットワーカー', '三役'];
   var PANEL_KEY = 'vhboard-panels';
 
@@ -49,6 +50,8 @@
 
   /* ---------- 小さな道具 ---------- */
   var ICONS = {
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/>',
@@ -138,6 +141,97 @@
   function save() {
     if (data.mine) lsSet(MINE_KEY, JSON.stringify(data));
     else if (!data.imported) lsSet(STORE_KEY, JSON.stringify(data));
+    if (data.mine && conn()) scheduleSync();
+  }
+
+  /* ---------- Notionとのつなぎ（画面 → GAS → Notion） ---------- */
+  var SYNC = { state: 'off', msg: '', timer: null, running: false, again: false, last: null };
+  function conn() { try { var c = JSON.parse(lsGet(CONN_KEY) || 'null'); return c && c.url && c.pass ? c : null; } catch (e) { return null; } }
+  function gas(body) {
+    var c = conn(); if (!c) return Promise.reject(new Error('つながっていません'));
+    body.pass = c.pass;
+    return fetch(c.url, { method: 'POST', body: JSON.stringify(body) }) // text/plain で送り、事前確認（CORS）を出さない
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(GAS_ERR[r.error] || r.error || '失敗しました'); return r; });
+  }
+  var GAS_ERR = { passcode: '合言葉が違います', no_token: 'GASにNotionの鍵（NOTION_TOKEN）が入っていません', busy: 'ほかの保存が終わるのを待っています。少しあとでもう一度' };
+  function setSync(state, msg) { SYNC.state = state; SYNC.msg = msg || ''; var b = $('#demoBand'); if (b) renderTop(); }
+  function syncLabel() {
+    if (!conn() || !data.mine) return '';
+    return { loading: '　Notionから読み込み中…', saving: '　Notionに保存中…', ok: '　Notionに保存済み', error: '　Notionに保存できませんでした（' + SYNC.msg + '）', off: '' }[SYNC.state] || '';
+  }
+  function entryOut(e) {
+    var o = clone(e);
+    o.hostLabel = memberName(e.host, e.hostName || ''); o.greeterLabel = memberName(e.greeter, e.greeterName || ''); o.dairiForLabel = memberName(e.dairiFor, '');
+    return o;
+  }
+  function meetingOut(m) {
+    var sh = sheetOf(m.id), c = counts(m.id);
+    return { meeting: m, script: sh || null, scriptText: sh ? scriptText(sh.blocks) : '', baseline: (data.baseline || {})[m.id] || null,
+      baseAttendance: (data.baseAttendance || {})[m.id] || null, lastFetch: (data.lastFetch || {})[m.id] || '', absentTotal: c.absent };
+  }
+  function absentOut(mid) { return absentIds(mid).map(function (id) { return { id: id, name: memberName(id, id) }; }); }
+  function appOut() { return { settings: data.settings, members: data.members, memberTotal: data.memberTotal }; }
+  function snapshotAll() {
+    var s = { m: {}, e: {}, a: {}, app: JSON.stringify(appOut()) };
+    data.meetings.forEach(function (m) { s.m[m.id] = JSON.stringify(meetingOut(m)); s.a[m.id] = JSON.stringify(absentOut(m.id)); });
+    data.entries.forEach(function (e) { s.e[e.id] = JSON.stringify(entryOut(e)); });
+    return s;
+  }
+  function scheduleSync() { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(runSync, 1500); }
+  function runSync() {
+    if (!conn() || !data.mine || SYNC.state === 'loading') return;
+    if (SYNC.running) { SYNC.again = true; return; }
+    var now = snapshotAll(), last = SYNC.last || { m: {}, e: {}, a: {}, app: '' };
+    var meetings = data.meetings.filter(function (m) { return now.m[m.id] !== last.m[m.id]; }).map(meetingOut);
+    var entries = data.entries.filter(function (e) { return now.e[e.id] !== last.e[e.id]; }).map(entryOut);
+    var del = Object.keys(last.e).filter(function (id) { return !now.e[id]; });
+    var att = {}; data.meetings.forEach(function (m) { if (now.a[m.id] !== last.a[m.id]) att[m.id] = absentOut(m.id); });
+    var app = now.app !== last.app ? appOut() : null;
+    if (!meetings.length && !entries.length && !del.length && !Object.keys(att).length && !app) { if (SYNC.state !== 'ok') setSync('ok'); return; }
+    SYNC.running = true; setSync('saving');
+    var ids = data.meetings.map(function (m) { return { id: m.id, date: m.date }; });
+    // 参加者が多いときは分けて送る（GASの時間切れを避ける）
+    var parts = [], first = { op: 'sync', meetings: meetings, meetingIds: ids, entries: entries.slice(0, 30), deleteEntries: del, attendance: att, app: app };
+    parts.push(first);
+    for (var i = 30; i < entries.length; i += 30) parts.push({ op: 'sync', meetingIds: ids, entries: entries.slice(i, i + 30) });
+    var chain = Promise.resolve();
+    parts.forEach(function (b) { chain = chain.then(function () { return gas(b); }); });
+    chain.then(function () {
+      SYNC.last = now; SYNC.running = false; setSync('ok');
+      if (SYNC.again) { SYNC.again = false; scheduleSync(); }
+    }, function (err) {
+      SYNC.running = false; setSync('error', err.message);
+      if (SYNC.again) { SYNC.again = false; }
+    });
+  }
+  /* Notionから読み込む。Notionが空で、この端末にデータがあれば、それを全部送る */
+  function loadFromNotion(opt) {
+    opt = opt || {};
+    setSync('loading');
+    return gas({ op: 'load' }).then(function (r) {
+      var hasData = (r.meetings && r.meetings.length) || (r.entries && r.entries.length) || (r.members && r.members.length);
+      if (!hasData) {
+        if (data.mine) { SYNC.last = null; setSync('saving'); runSync(); toast('Notionが空だったので、この端末のデータを送ります'); }
+        else setSync('ok');
+        return;
+      }
+      if (!data.mine) startMine();
+      data.meetings = r.meetings; data.entries = r.entries; data.scripts = r.scripts || {}; data.baseline = r.baseline || {};
+      data.baseAttendance = r.baseAttendance || {}; data.lastFetch = r.lastFetch || {};
+      if (r.settings) data.settings = Object.assign(clone(DEFAULT_SETTINGS), r.settings);
+      data.members = r.members || []; data.memberTotal = r.memberTotal || data.members.length;
+      data.attendance = {}; data.meetings.forEach(function (m) { data.attendance[m.id] = { absent: [], dairi: [] }; });
+      relink();
+      if (data.currentMeetingId && !meeting(data.currentMeetingId)) { data.currentMeetingId = ''; data.openMeeting = false; }
+      if (!data.currentMeetingId && data.meetings.length) data.currentMeetingId = data.meetings.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0].id;
+      lsSet(MINE_KEY, JSON.stringify(data));
+      SYNC.last = snapshotAll(); setSync('ok');
+      render();
+      if (opt.toast) toast('Notionから読み込みました（定例会' + data.meetings.length + '回・参加者' + data.entries.length + '名）');
+      // 名簿から担当を探し直した分などがあれば送る
+      scheduleSync();
+    }, function (err) { setSync('error', err.message); if (opt.toast) toast(err.message); });
   }
   /* 本物のCSVか名簿を初めて入れたとき、架空のデータを消して自分用に切り替える（設定とひな型は引き継ぐ） */
   function startMine() {
@@ -150,6 +244,7 @@
   function relink() {
     data.entries.forEach(function (e) {
       if (!member(e.host) && e.hostName) { var h = memberByName(e.hostName); if (h) { e.host = h.id; e.hostName = ''; } }
+      if (!member(e.greeter) && e.greeterName) { var g = memberByName(e.greeterName); if (g) { e.greeter = g.id; e.greeterName = ''; } }
       if (e.type === '代理' && !member(e.dairiFor)) { var dm = memberByName(e.sponsor); e.dairiFor = dm ? dm.id : ''; }
       var hm = member(e.host); if (hm && e.imported) { hm.roles = hm.roles || []; if (hm.roles.indexOf('ビジホス') < 0) hm.roles.push('ビジホス'); }
     });
@@ -366,7 +461,8 @@
     var band = $('#demoBand');
     band.hidden = CFG.mode !== 'demo';
     band.classList.toggle('mine', !!data.mine);
-    band.textContent = data.mine ? '自分用：データはこの端末のブラウザにだけ保存しています（どこにも送りません）。' + (data.members.length ? '' : 'メンバー名簿がまだ入っていません（取り込みから入れられます）。') : 'デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。';
+    band.textContent = data.mine ? (conn() ? '自分用：Notionにつないで保存しています。' + syncLabel() : '自分用：データはこの端末のブラウザにだけ保存しています（どこにも送りません）。') + (data.members.length ? '' : 'メンバー名簿がまだ入っていません（取り込みから入れられます）。') : 'デモ版：架空のデータで動いています。ログインは「見る人」の切り替えで代わりに試せます。';
+    band.classList.toggle('err', SYNC.state === 'error' && !!conn());
     var vt = visibleTabs();
     if (vt.indexOf(data.tab) < 0) data.tab = 'meetings';
     $$('#tabs button').forEach(function (b) {
@@ -774,7 +870,8 @@
     var kana = e.kana ? (d && d.fields && d.fields.indexOf('kana') >= 0 ? '<mark>' + esc(e.kana) + '</mark>' : esc(e.kana)) : '<span style="color:var(--red)">ふりがな未入力</span>';
     return '<article class="card' + (e.cancel ? ' cancel' : '') + (d ? ' changed' : '') + '" data-id="' + e.id + '">' +
       '<div class="row1"><span class="num">' + esc(e.num || (e.type === '代理' ? '代理' : '―')) + (e.numManual ? '<small title="手で直した番号"> *</small>' : '') + '</span>' +
-      '<span class="name">' + esc(e.name) + '</span><span class="kana">' + kana + '</span>' + tags.join('') + '</div>' +
+      '<span class="name">' + esc(e.name) + '</span><span class="kana">' + kana + '</span>' + tags.join('') +
+      '<button type="button" class="card-menu" data-cmenu="' + e.id + '" aria-label="' + esc(e.name) + 'のメニュー">' + ic('menu') + '</button></div>' +
       '<div class="row2"><span>' + esc(e.category || '') + '</span>' +
       '<span>紹介者 <b>' + esc(e.type === '代理' ? memberName(e.dairiFor, e.sponsor) + '（代理元）' : (e.sponsor || '―')) + '</b></span>' +
       '<span>ビジホス <b>' + esc(host || '未定') + '</b></span>' +
@@ -808,7 +905,7 @@
       ['代理', list.filter(function (e) { return !e.cancel && e.type === '代理'; })],
       ['キャンセル', cancels]
     ];
-    var body = '<p class="note">押すと詳しく見られます。長押しでキャンセル・確認済み・番号の直しができます。番号は自動で振り、必要なら手で直せます（* が手で直した番号）。</p>' +
+    var body = '<p class="note">押すと詳しく見られます。右の ≡ か長押しで、編集・削除・キャンセル・確認済み・番号の直しができます。番号は自動で振り、必要なら手で直せます（* が手で直した番号）。</p>' +
       groups.map(function (g) {
         if (!g[1].length) return '';
         return '<div class="section-label">' + g[0] + '（' + g[1].length + '名）</div><div class="cards">' + g[1].map(function (e) { return cardHtml(e, d[e.id]); }).join('') + '</div>';
@@ -838,6 +935,11 @@
   /* 長押しメニュー */
   function bindCard(card) {
     var timer, moved = false, long = false;
+    var mb = $('.card-menu', card);
+    if (mb) {
+      mb.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+      mb.addEventListener('click', function (ev) { ev.stopPropagation(); var r = mb.getBoundingClientRect(); showMenu(card.dataset.id, r.right - 220, r.bottom + 4); });
+    }
     card.addEventListener('pointerdown', function (ev) {
       moved = false; long = false; var x = ev.clientX, y = ev.clientY;
       timer = setTimeout(function () { long = true; if (navigator.vibrate) navigator.vibrate(12); showMenu(card.dataset.id, x, y); }, 250);
@@ -850,9 +952,11 @@
   }
   function showMenu(id, x, y) {
     var e = getEntry(id), m = $('#pressMenu');
-    m.innerHTML = '<button data-act="cancel">' + ic(e.cancel ? 'undo' : 'ban') + (e.cancel ? 'キャンセルを取り消す' : 'キャンセルにする') + '</button>' +
+    m.innerHTML = '<button data-act="edit">' + ic('edit') + '編集する</button>' +
+      '<button data-act="cancel">' + ic(e.cancel ? 'undo' : 'ban') + (e.cancel ? 'キャンセルを取り消す' : 'キャンセルにする') + '</button>' +
       '<button data-act="ok">' + ic('check') + 'ふりがな・区分を確認済みにする</button>' +
-      '<button data-act="num">' + ic('edit') + '番号を手で直す</button>';
+      '<button data-act="num">' + ic('edit') + '番号を手で直す</button>' +
+      (isEditor() || data.role === 'オープンネットワーカー' ? '<button data-act="del" class="danger">' + ic('trash') + '削除する</button>' : '');
     m.hidden = false;
     var w = m.offsetWidth, hgt = m.offsetHeight;
     m.style.left = Math.min(x, innerWidth - w - 8) + 'px'; m.style.top = Math.min(y, innerHeight - hgt - 8) + 'px';
@@ -862,6 +966,13 @@
         if (b.dataset.act === 'cancel') { e.cancel = !e.cancel; assignNumbers(e.meetingId); }
         if (b.dataset.act === 'ok') { e.kanaOk = true; e.typeOk = true; }
         if (b.dataset.act === 'num') { openEntry(id, 'num'); return; }
+        if (b.dataset.act === 'edit') { openEntry(id, 'name'); return; }
+        if (b.dataset.act === 'del') {
+          var msg = (e.num ? e.num + ' ' : '') + e.name + 'さんを削除します。元に戻せません。' + (e.imported ? '\nサイボウズから取り込んだ人なので、次にCSVを入れ直すと、また追加されます。キャンセル扱いにするだけなら「キャンセルにする」を使ってください。' : '') + (conn() ? '\nNotionのページはゴミ箱に移ります。' : '');
+          if (!confirm(msg)) return;
+          data.entries = data.entries.filter(function (x) { return x !== e; }); delete drafts[e.id];
+          assignNumbers(e.meetingId); save(); render(); toast(e.name + 'さんを削除しました'); return;
+        }
         save(); render();
       };
     });
@@ -916,11 +1027,13 @@
     openSheet(isNew ? '参加者を追加' : (e.num ? e.num + ' ' : '') + e.name, h, function (body) {
       var f = $('#entryForm', body);
       if (focus === 'num') setTimeout(function () { f.num.focus(); f.num.select(); }, 250);
+      if (focus === 'name') setTimeout(function () { var nf = f.querySelector('[name=name]'); nf.focus(); nf.select(); }, 250);
       var zi = $('#zoomInput', body), zAuto = $('#zoomAuto', body), zMode = $('#zoomMode', body);
       var zoomEdited = !!e.zoomManual || dr.zoom != null;
       function autoNow() { var tmp = Object.assign({}, e, dr); delete tmp.zoomManual; return zoomAuto(tmp); }
       f.addEventListener('input', function (ev) {
         var t = ev.target; if (!t.name) return; dr[t.name] = t.type === 'checkbox' ? t.checked : t.value; drafts[e.id] = dr;
+        if (t.name === 'num' || t.name === 'name') { var st = $('#sheetTitle'); if (st) st.textContent = ((f.querySelector('[name=num]').value || '') + ' ' + f.querySelector('[name=name]').value).trim() || '参加者'; }
         if (t.name === 'zoom') { zoomEdited = true; zAuto.hidden = false; zMode.textContent = '（手で直した名前）'; return; }
         if (!zoomEdited) zi.value = autoNow();
       });
@@ -1684,6 +1797,7 @@
     { key: 'tpl', icon: 'mic', label: '読み上げのひな型', desc: 'オープンネットワーカーが読む決まった文章' },
     { key: 'sched', icon: 'door', label: 'グリーターのスケジュール', desc: 'グリーター資料の上に出す当日の流れ' },
     { key: 'members', icon: 'users', label: 'メンバー', desc: '在籍数とメンバーDBとのつなぎ' },
+    { key: 'notion', icon: 'refresh', label: 'Notionとのつなぎ', desc: 'GASを通してNotionに保存する' },
     { key: 'refresh', icon: 'refresh', label: '取り直しの時刻', desc: 'サイボウズ・公式LINEから取り直す時刻' }
   ];
   function settingDef(k) { return SETTINGS.find(function (x) { return x.key === k; }); }
@@ -1710,6 +1824,15 @@
     }
     if (k === 'sched') {
       return '<p class="note">時刻（6:10 など）から始まる行は青、※は赤で表示します。</p><div class="field"><textarea data-sched rows="9" class="inp"' + dis + '>' + esc(data.settings.schedule) + '</textarea></div>';
+    }
+    if (k === 'notion') {
+      var c = conn() || {};
+      return '<p class="note">GAS（ウェブアプリ）のURLと合言葉を入れると、ビジターや定例会をNotionのKW-DBに保存し、開いたときにNotionから読み込みます。URLと合言葉はこの端末にだけ置きます。</p>' +
+        '<div class="form"><div class="field"><label>GASのURL</label><input type="url" id="connUrl" class="inp" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || '') + '"></div>' +
+        '<div class="field"><label>合言葉</label><input type="password" id="connPass" class="inp" autocomplete="off" value="' + esc(c.pass || '') + '"></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="connGo">' + ic('refresh') + (conn() ? 'つなぎ直して読み込む' : 'つなぐ') + '</button>' +
+        (conn() ? '<button class="btn" type="button" id="connPush">' + ic('upload') + '今すぐ全部を保存し直す</button><button class="btn" type="button" id="connOff">' + ic('x') + 'つなぎを外す</button>' : '') + '</div>' +
+        (conn() ? '<p class="note" style="margin-top:10px">いまの状態：' + esc(syncLabel().trim() || '待機中') + '</p>' : '') + '</div>';
     }
     if (k === 'members' && data.mine) {
       if (!data.members.length) return '<p class="note">名簿がまだ入っていません。「取り込み」の「メンバー名簿を取り込む」から入れてください。</p>';
@@ -1757,6 +1880,15 @@
     var mt = $('#memberTotal'); if (mt) mt.oninput = function () { data.memberTotal = parseInt(mt.value, 10) || 0; save(); };
     $$('[data-mk]').forEach(function (inp) { inp.onchange = function () { var p = inp.dataset.mk.split('|'), m = member(p[0]); if (!m) return; m[p[1]] = p[1] === 'han' ? half(inp.value).toUpperCase() : inp.value.trim(); save(); }; });
     $$('[data-mr]').forEach(function (c) { c.onchange = function () { var p = c.dataset.mr.split('|'), m = member(p[0]); if (!m) return; m.roles = m.roles || []; var i = m.roles.indexOf(p[1]); if (c.checked && i < 0) m.roles.push(p[1]); if (!c.checked && i >= 0) m.roles.splice(i, 1); save(); }; });
+    var cg = $('#connGo'); if (cg) cg.onclick = function () {
+      var url = $('#connUrl').value.trim(), pass = $('#connPass').value;
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('GASのウェブアプリのURL（https://script.google.com/…）を入れてください'); return; }
+      if (!pass) { toast('合言葉を入れてください'); return; }
+      lsSet(CONN_KEY, JSON.stringify({ url: url, pass: pass }));
+      busy(cg, 'つないでいます…', 300, function () { loadFromNotion({ toast: true }).then(function () { render(); }); });
+    };
+    var cp = $('#connPush'); if (cp) cp.onclick = function () { SYNC.last = null; runSync(); toast('全部を保存し直しています'); };
+    var co = $('#connOff'); if (co) co.onclick = function () { try { localStorage.removeItem(CONN_KEY); } catch (e) { } setSync('off'); render(); toast('Notionとのつなぎを外しました。データはこの端末に残っています'); };
     var mf = $('#memFilter'); if (mf) mf.oninput = function () { data.memFilter = mf.value; clearTimeout(mf._t); mf._t = setTimeout(function () { render(); var m2 = $('#memFilter'); m2.focus(); m2.setSelectionRange(m2.value.length, m2.value.length); }, 250); };
   };
 
@@ -1802,6 +1934,7 @@
       save();
     }
     render();
+    if (conn()) loadFromNotion();
   }
   init();
 })();

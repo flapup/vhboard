@@ -54,6 +54,7 @@ mark { background: #FCE3C8; color: inherit; padding: 0 3px; border-radius: 3px; 
 .select-wrap select { border-color: #5A5852; color: var(--text); }
 .demo-band { background: var(--key-bg); color: #8A4A0B; font-size: 13px; padding: 6px 16px; }
 .demo-band.mine { background: #EDF3EC; color: #2B593F; }
+.demo-band.mine.err { background: #FDEBEC; color: #9F2F2D; }
 
 /* タブ */
 /* スマホ・タブレット：画面の下にアイコンつきのメニュー（FLAPUP Boardと同じ形） */
@@ -544,3 +545,13 @@ body.no-scroll { overflow: hidden; }
 .sub-wrap { background: #FBF3EA; border: 1px solid #F3C99B; border-radius: 14px; padding: 8px; }
 .sub-wrap > .subtabs { margin-bottom: 10px; border-color: #F3C99B; }
 .sub-wrap > #subBody > :last-child { margin-bottom: 0; }
+
+/* 参加者欄：濃いめのグレーの地に、クリーム色のカード */
+.panel[data-panel="list"] { background: #E3E2DF; border-color: #D3D1CB; }
+.panel[data-panel="list"] .card { background: #FFF8E6; border-color: #EADCB8; padding-right: 44px; }
+.panel[data-panel="list"] .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.10); }
+.panel[data-panel="list"] .section-label { color: #37352F; }
+.card-menu { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #6B6A66; cursor: pointer; }
+.card-menu:hover { background: rgba(0,0,0,.06); color: #37352F; }
+.card-menu .ic { width: 18px; height: 18px; }
+.menu button.danger { color: #C4554D; }
